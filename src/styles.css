@@ -1,0 +1,201 @@
+@import "tailwindcss" source(none);
+@source "../src";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * M-LINE LINK OPERATION — internal dispatch console.
+ * Clean light back-office UI: white surfaces, hairline gray borders,
+ * one muted gold accent. Print styles stay black-and-white friendly.
+ */
+
+@theme inline {
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-subtle: var(--subtle);
+  --color-faint: var(--faint);
+  --color-success: var(--success);
+
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bebas Neue", "Inter", sans-serif;
+}
+
+:root {
+  --radius: 10px;
+
+  /* white back-office ground */
+  --background: #ffffff;
+  --foreground: #1e2228;
+
+  --card: #ffffff;
+  --card-foreground: #1e2228;
+  --popover: #ffffff;
+  --popover-foreground: #1e2228;
+
+  /* muted gold accent */
+  --primary: #c77a00;
+  --primary-foreground: #ffffff;
+
+  --secondary: #f1f3f5;
+  --secondary-foreground: #1e2228;
+
+  --muted: #f1f3f5;
+  --muted-foreground: #66707c;
+
+  --accent: #e9edf1;
+  --accent-foreground: #1e2228;
+
+  --destructive: #c0392b;
+  --destructive-foreground: #ffffff;
+
+  --success: #1e7a46;
+  --border: #dde2e8;
+  --input: #c4cbd3;
+  --ring: #c77a00;
+  --subtle: #f7f8fa;
+  --faint: #9aa3ae;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--color-background);
+    background-image:
+      radial-gradient(ellipse 1100px 520px at 12% -12%, rgba(199, 122, 0, 0.05), transparent 62%),
+      radial-gradient(ellipse 900px 460px at 92% 4%, rgba(120, 140, 170, 0.05), transparent 60%);
+    background-attachment: fixed;
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-feature-settings: "tnum" 1;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.005em;
+  }
+
+  table {
+    border-collapse: collapse;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-accent);
+    border-radius: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* fixed console sidebar offset (set by <SiteHeader />) */
+  @media (min-width: 1024px) {
+    body[data-console-sidebar] {
+      padding-left: 220px;
+    }
+  }
+}
+
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+@utility display {
+  font-family: var(--font-display);
+  letter-spacing: 0.03em;
+}
+
+@utility label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--color-muted-foreground);
+}
+
+@utility panel {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+/* ————— print ————— */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+    background-image: none !important;
+    color: #000 !important;
+    font-size: 11pt;
+    padding-left: 0 !important;
+  }
+  .print-sheet,
+  .print-sheet * {
+    background: transparent !important;
+    color: #000 !important;
+    border-color: #999 !important;
+    box-shadow: none !important;
+  }
+  .print-sheet {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  a {
+    color: #000 !important;
+    text-decoration: none !important;
+  }
+  table {
+    page-break-inside: auto;
+  }
+  tr {
+    page-break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+}
+
+@page {
+  size: letter;
+  margin: 0.6in;
+}
