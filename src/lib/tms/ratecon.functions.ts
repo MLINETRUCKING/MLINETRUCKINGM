@@ -19,7 +19,7 @@ export type RateConFields = {
  */
 export const parseRateCon = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { dataUrl: string; mimeType?: string }) => {
+  .validator((input: { dataUrl: string; mimeType?: string }) => {
     if (!input?.dataUrl?.startsWith("data:")) {
       throw new Error("Attach the rate confirmation first.");
     }

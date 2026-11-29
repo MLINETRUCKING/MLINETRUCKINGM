@@ -9,35 +9,34 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
-import { Route as AuthenticatedTrucksRouteImport } from './routes/_authenticated/trucks'
-import { Route as AuthenticatedSetupRouteImport } from './routes/_authenticated/setup'
-import { Route as AuthenticatedSettlementsRouteImport } from './routes/_authenticated/settlements'
-import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
-import { Route as AuthenticatedRateconRouteImport } from './routes/_authenticated/ratecon'
-import { Route as AuthenticatedPnlRouteImport } from './routes/_authenticated/pnl'
-import { Route as AuthenticatedLoadsRouteImport } from './routes/_authenticated/loads'
-import { Route as AuthenticatedIftaRouteImport } from './routes/_authenticated/ifta'
-import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
-import { Route as AuthenticatedEmployeesRouteImport } from './routes/_authenticated/employees'
-import { Route as AuthenticatedDriversRouteImport } from './routes/_authenticated/drivers'
-import { Route as AuthenticatedClientsRouteImport } from './routes/_authenticated/clients'
 import { Route as AuthenticatedBackupRouteImport } from './routes/_authenticated/backup'
-import { Route as AuthenticatedPrintTimelineLoadIdRouteImport } from './routes/_authenticated/print/timeline.$loadId'
-import { Route as AuthenticatedPrintSettlementEmployeeIdRouteImport } from './routes/_authenticated/print/settlement.$employeeId'
-import { Route as AuthenticatedPrintSettlementSheetSettlementIdRouteImport } from './routes/_authenticated/print/settlement-sheet.$settlementId'
-import { Route as AuthenticatedPrintReceiptLoadIdRouteImport } from './routes/_authenticated/print/receipt.$loadId'
-import { Route as AuthenticatedPrintRateconLoadIdRouteImport } from './routes/_authenticated/print/ratecon.$loadId'
-import { Route as AuthenticatedPrintInvoiceLoadIdRouteImport } from './routes/_authenticated/print/invoice.$loadId'
-import { Route as AuthenticatedPrintInstructionsLoadIdRouteImport } from './routes/_authenticated/print/instructions.$loadId'
+import { Route as AuthenticatedClientsRouteImport } from './routes/_authenticated/clients'
+import { Route as AuthenticatedDriversRouteImport } from './routes/_authenticated/drivers'
+import { Route as AuthenticatedEmployeesRouteImport } from './routes/_authenticated/employees'
+import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
+import { Route as AuthenticatedIftaRouteImport } from './routes/_authenticated/ifta'
+import { Route as AuthenticatedLoadsRouteImport } from './routes/_authenticated/loads'
+import { Route as AuthenticatedPnlRouteImport } from './routes/_authenticated/pnl'
+import { Route as AuthenticatedRateconRouteImport } from './routes/_authenticated/ratecon'
+import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
+import { Route as AuthenticatedSettlementsRouteImport } from './routes/_authenticated/settlements'
+import { Route as AuthenticatedSetupRouteImport } from './routes/_authenticated/setup'
+import { Route as AuthenticatedTrucksRouteImport } from './routes/_authenticated/trucks'
 import { Route as AuthenticatedPrintIftaQuarterRouteImport } from './routes/_authenticated/print/ifta.$quarter'
+import { Route as AuthenticatedPrintInstructionsLoadIdRouteImport } from './routes/_authenticated/print/instructions.$loadId'
+import { Route as AuthenticatedPrintInvoiceLoadIdRouteImport } from './routes/_authenticated/print/invoice.$loadId'
+import { Route as AuthenticatedPrintRateconLoadIdRouteImport } from './routes/_authenticated/print/ratecon.$loadId'
+import { Route as AuthenticatedPrintReceiptLoadIdRouteImport } from './routes/_authenticated/print/receipt.$loadId'
+import { Route as AuthenticatedPrintSettlementSheetSettlementIdRouteImport } from './routes/_authenticated/print/settlement-sheet.$settlementId'
+import { Route as AuthenticatedPrintSettlementEmployeeIdRouteImport } from './routes/_authenticated/print/settlement.$employeeId'
+import { Route as AuthenticatedPrintTimelineLoadIdRouteImport } from './routes/_authenticated/print/timeline.$loadId'
 
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -45,8 +44,9 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
-  id: '/_authenticated',
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
@@ -54,14 +54,54 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedTrucksRoute = AuthenticatedTrucksRouteImport.update({
-  id: '/trucks',
-  path: '/trucks',
+const AuthenticatedBackupRoute = AuthenticatedBackupRouteImport.update({
+  id: '/backup',
+  path: '/backup',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedSetupRoute = AuthenticatedSetupRouteImport.update({
-  id: '/setup',
-  path: '/setup',
+const AuthenticatedClientsRoute = AuthenticatedClientsRouteImport.update({
+  id: '/clients',
+  path: '/clients',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDriversRoute = AuthenticatedDriversRouteImport.update({
+  id: '/drivers',
+  path: '/drivers',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEmployeesRoute = AuthenticatedEmployeesRouteImport.update({
+  id: '/employees',
+  path: '/employees',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedExpensesRoute = AuthenticatedExpensesRouteImport.update({
+  id: '/expenses',
+  path: '/expenses',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedIftaRoute = AuthenticatedIftaRouteImport.update({
+  id: '/ifta',
+  path: '/ifta',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLoadsRoute = AuthenticatedLoadsRouteImport.update({
+  id: '/loads',
+  path: '/loads',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPnlRoute = AuthenticatedPnlRouteImport.update({
+  id: '/pnl',
+  path: '/pnl',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedRateconRoute = AuthenticatedRateconRouteImport.update({
+  id: '/ratecon',
+  path: '/ratecon',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedReportsRoute = AuthenticatedReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSettlementsRoute =
@@ -70,90 +110,20 @@ const AuthenticatedSettlementsRoute =
     path: '/settlements',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedReportsRoute = AuthenticatedReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
+const AuthenticatedSetupRoute = AuthenticatedSetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedRateconRoute = AuthenticatedRateconRouteImport.update({
-  id: '/ratecon',
-  path: '/ratecon',
+const AuthenticatedTrucksRoute = AuthenticatedTrucksRouteImport.update({
+  id: '/trucks',
+  path: '/trucks',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedPnlRoute = AuthenticatedPnlRouteImport.update({
-  id: '/pnl',
-  path: '/pnl',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedLoadsRoute = AuthenticatedLoadsRouteImport.update({
-  id: '/loads',
-  path: '/loads',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedIftaRoute = AuthenticatedIftaRouteImport.update({
-  id: '/ifta',
-  path: '/ifta',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedExpensesRoute = AuthenticatedExpensesRouteImport.update({
-  id: '/expenses',
-  path: '/expenses',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedEmployeesRoute = AuthenticatedEmployeesRouteImport.update({
-  id: '/employees',
-  path: '/employees',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedDriversRoute = AuthenticatedDriversRouteImport.update({
-  id: '/drivers',
-  path: '/drivers',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedClientsRoute = AuthenticatedClientsRouteImport.update({
-  id: '/clients',
-  path: '/clients',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedBackupRoute = AuthenticatedBackupRouteImport.update({
-  id: '/backup',
-  path: '/backup',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedPrintTimelineLoadIdRoute =
-  AuthenticatedPrintTimelineLoadIdRouteImport.update({
-    id: '/print/timeline/$loadId',
-    path: '/print/timeline/$loadId',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedPrintSettlementEmployeeIdRoute =
-  AuthenticatedPrintSettlementEmployeeIdRouteImport.update({
-    id: '/print/settlement/$employeeId',
-    path: '/print/settlement/$employeeId',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedPrintSettlementSheetSettlementIdRoute =
-  AuthenticatedPrintSettlementSheetSettlementIdRouteImport.update({
-    id: '/print/settlement-sheet/$settlementId',
-    path: '/print/settlement-sheet/$settlementId',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedPrintReceiptLoadIdRoute =
-  AuthenticatedPrintReceiptLoadIdRouteImport.update({
-    id: '/print/receipt/$loadId',
-    path: '/print/receipt/$loadId',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedPrintRateconLoadIdRoute =
-  AuthenticatedPrintRateconLoadIdRouteImport.update({
-    id: '/print/ratecon/$loadId',
-    path: '/print/ratecon/$loadId',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedPrintInvoiceLoadIdRoute =
-  AuthenticatedPrintInvoiceLoadIdRouteImport.update({
-    id: '/print/invoice/$loadId',
-    path: '/print/invoice/$loadId',
+const AuthenticatedPrintIftaQuarterRoute =
+  AuthenticatedPrintIftaQuarterRouteImport.update({
+    id: '/print/ifta/$quarter',
+    path: '/print/ifta/$quarter',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPrintInstructionsLoadIdRoute =
@@ -162,10 +132,40 @@ const AuthenticatedPrintInstructionsLoadIdRoute =
     path: '/print/instructions/$loadId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedPrintIftaQuarterRoute =
-  AuthenticatedPrintIftaQuarterRouteImport.update({
-    id: '/print/ifta/$quarter',
-    path: '/print/ifta/$quarter',
+const AuthenticatedPrintInvoiceLoadIdRoute =
+  AuthenticatedPrintInvoiceLoadIdRouteImport.update({
+    id: '/print/invoice/$loadId',
+    path: '/print/invoice/$loadId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPrintRateconLoadIdRoute =
+  AuthenticatedPrintRateconLoadIdRouteImport.update({
+    id: '/print/ratecon/$loadId',
+    path: '/print/ratecon/$loadId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPrintReceiptLoadIdRoute =
+  AuthenticatedPrintReceiptLoadIdRouteImport.update({
+    id: '/print/receipt/$loadId',
+    path: '/print/receipt/$loadId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPrintSettlementSheetSettlementIdRoute =
+  AuthenticatedPrintSettlementSheetSettlementIdRouteImport.update({
+    id: '/print/settlement-sheet/$settlementId',
+    path: '/print/settlement-sheet/$settlementId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPrintSettlementEmployeeIdRoute =
+  AuthenticatedPrintSettlementEmployeeIdRouteImport.update({
+    id: '/print/settlement/$employeeId',
+    path: '/print/settlement/$employeeId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPrintTimelineLoadIdRoute =
+  AuthenticatedPrintTimelineLoadIdRouteImport.update({
+    id: '/print/timeline/$loadId',
+    path: '/print/timeline/$loadId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 
@@ -339,11 +339,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -353,11 +353,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated': {
-      id: '/_authenticated'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/': {
@@ -367,81 +367,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/trucks': {
-      id: '/_authenticated/trucks'
-      path: '/trucks'
-      fullPath: '/trucks'
-      preLoaderRoute: typeof AuthenticatedTrucksRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/setup': {
-      id: '/_authenticated/setup'
-      path: '/setup'
-      fullPath: '/setup'
-      preLoaderRoute: typeof AuthenticatedSetupRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/settlements': {
-      id: '/_authenticated/settlements'
-      path: '/settlements'
-      fullPath: '/settlements'
-      preLoaderRoute: typeof AuthenticatedSettlementsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/reports': {
-      id: '/_authenticated/reports'
-      path: '/reports'
-      fullPath: '/reports'
-      preLoaderRoute: typeof AuthenticatedReportsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/ratecon': {
-      id: '/_authenticated/ratecon'
-      path: '/ratecon'
-      fullPath: '/ratecon'
-      preLoaderRoute: typeof AuthenticatedRateconRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/pnl': {
-      id: '/_authenticated/pnl'
-      path: '/pnl'
-      fullPath: '/pnl'
-      preLoaderRoute: typeof AuthenticatedPnlRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/loads': {
-      id: '/_authenticated/loads'
-      path: '/loads'
-      fullPath: '/loads'
-      preLoaderRoute: typeof AuthenticatedLoadsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/ifta': {
-      id: '/_authenticated/ifta'
-      path: '/ifta'
-      fullPath: '/ifta'
-      preLoaderRoute: typeof AuthenticatedIftaRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/expenses': {
-      id: '/_authenticated/expenses'
-      path: '/expenses'
-      fullPath: '/expenses'
-      preLoaderRoute: typeof AuthenticatedExpensesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/employees': {
-      id: '/_authenticated/employees'
-      path: '/employees'
-      fullPath: '/employees'
-      preLoaderRoute: typeof AuthenticatedEmployeesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/drivers': {
-      id: '/_authenticated/drivers'
-      path: '/drivers'
-      fullPath: '/drivers'
-      preLoaderRoute: typeof AuthenticatedDriversRouteImport
+    '/_authenticated/backup': {
+      id: '/_authenticated/backup'
+      path: '/backup'
+      fullPath: '/backup'
+      preLoaderRoute: typeof AuthenticatedBackupRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/clients': {
@@ -451,53 +381,88 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedClientsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/backup': {
-      id: '/_authenticated/backup'
-      path: '/backup'
-      fullPath: '/backup'
-      preLoaderRoute: typeof AuthenticatedBackupRouteImport
+    '/_authenticated/drivers': {
+      id: '/_authenticated/drivers'
+      path: '/drivers'
+      fullPath: '/drivers'
+      preLoaderRoute: typeof AuthenticatedDriversRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/print/timeline/$loadId': {
-      id: '/_authenticated/print/timeline/$loadId'
-      path: '/print/timeline/$loadId'
-      fullPath: '/print/timeline/$loadId'
-      preLoaderRoute: typeof AuthenticatedPrintTimelineLoadIdRouteImport
+    '/_authenticated/employees': {
+      id: '/_authenticated/employees'
+      path: '/employees'
+      fullPath: '/employees'
+      preLoaderRoute: typeof AuthenticatedEmployeesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/print/settlement/$employeeId': {
-      id: '/_authenticated/print/settlement/$employeeId'
-      path: '/print/settlement/$employeeId'
-      fullPath: '/print/settlement/$employeeId'
-      preLoaderRoute: typeof AuthenticatedPrintSettlementEmployeeIdRouteImport
+    '/_authenticated/expenses': {
+      id: '/_authenticated/expenses'
+      path: '/expenses'
+      fullPath: '/expenses'
+      preLoaderRoute: typeof AuthenticatedExpensesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/print/settlement-sheet/$settlementId': {
-      id: '/_authenticated/print/settlement-sheet/$settlementId'
-      path: '/print/settlement-sheet/$settlementId'
-      fullPath: '/print/settlement-sheet/$settlementId'
-      preLoaderRoute: typeof AuthenticatedPrintSettlementSheetSettlementIdRouteImport
+    '/_authenticated/ifta': {
+      id: '/_authenticated/ifta'
+      path: '/ifta'
+      fullPath: '/ifta'
+      preLoaderRoute: typeof AuthenticatedIftaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/print/receipt/$loadId': {
-      id: '/_authenticated/print/receipt/$loadId'
-      path: '/print/receipt/$loadId'
-      fullPath: '/print/receipt/$loadId'
-      preLoaderRoute: typeof AuthenticatedPrintReceiptLoadIdRouteImport
+    '/_authenticated/loads': {
+      id: '/_authenticated/loads'
+      path: '/loads'
+      fullPath: '/loads'
+      preLoaderRoute: typeof AuthenticatedLoadsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/print/ratecon/$loadId': {
-      id: '/_authenticated/print/ratecon/$loadId'
-      path: '/print/ratecon/$loadId'
-      fullPath: '/print/ratecon/$loadId'
-      preLoaderRoute: typeof AuthenticatedPrintRateconLoadIdRouteImport
+    '/_authenticated/pnl': {
+      id: '/_authenticated/pnl'
+      path: '/pnl'
+      fullPath: '/pnl'
+      preLoaderRoute: typeof AuthenticatedPnlRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/print/invoice/$loadId': {
-      id: '/_authenticated/print/invoice/$loadId'
-      path: '/print/invoice/$loadId'
-      fullPath: '/print/invoice/$loadId'
-      preLoaderRoute: typeof AuthenticatedPrintInvoiceLoadIdRouteImport
+    '/_authenticated/ratecon': {
+      id: '/_authenticated/ratecon'
+      path: '/ratecon'
+      fullPath: '/ratecon'
+      preLoaderRoute: typeof AuthenticatedRateconRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reports': {
+      id: '/_authenticated/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AuthenticatedReportsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/settlements': {
+      id: '/_authenticated/settlements'
+      path: '/settlements'
+      fullPath: '/settlements'
+      preLoaderRoute: typeof AuthenticatedSettlementsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/setup': {
+      id: '/_authenticated/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof AuthenticatedSetupRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/trucks': {
+      id: '/_authenticated/trucks'
+      path: '/trucks'
+      fullPath: '/trucks'
+      preLoaderRoute: typeof AuthenticatedTrucksRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/print/ifta/$quarter': {
+      id: '/_authenticated/print/ifta/$quarter'
+      path: '/print/ifta/$quarter'
+      fullPath: '/print/ifta/$quarter'
+      preLoaderRoute: typeof AuthenticatedPrintIftaQuarterRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/print/instructions/$loadId': {
@@ -507,11 +472,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPrintInstructionsLoadIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/print/ifta/$quarter': {
-      id: '/_authenticated/print/ifta/$quarter'
-      path: '/print/ifta/$quarter'
-      fullPath: '/print/ifta/$quarter'
-      preLoaderRoute: typeof AuthenticatedPrintIftaQuarterRouteImport
+    '/_authenticated/print/invoice/$loadId': {
+      id: '/_authenticated/print/invoice/$loadId'
+      path: '/print/invoice/$loadId'
+      fullPath: '/print/invoice/$loadId'
+      preLoaderRoute: typeof AuthenticatedPrintInvoiceLoadIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/print/ratecon/$loadId': {
+      id: '/_authenticated/print/ratecon/$loadId'
+      path: '/print/ratecon/$loadId'
+      fullPath: '/print/ratecon/$loadId'
+      preLoaderRoute: typeof AuthenticatedPrintRateconLoadIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/print/receipt/$loadId': {
+      id: '/_authenticated/print/receipt/$loadId'
+      path: '/print/receipt/$loadId'
+      fullPath: '/print/receipt/$loadId'
+      preLoaderRoute: typeof AuthenticatedPrintReceiptLoadIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/print/settlement-sheet/$settlementId': {
+      id: '/_authenticated/print/settlement-sheet/$settlementId'
+      path: '/print/settlement-sheet/$settlementId'
+      fullPath: '/print/settlement-sheet/$settlementId'
+      preLoaderRoute: typeof AuthenticatedPrintSettlementSheetSettlementIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/print/settlement/$employeeId': {
+      id: '/_authenticated/print/settlement/$employeeId'
+      path: '/print/settlement/$employeeId'
+      fullPath: '/print/settlement/$employeeId'
+      preLoaderRoute: typeof AuthenticatedPrintSettlementEmployeeIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/print/timeline/$loadId': {
+      id: '/_authenticated/print/timeline/$loadId'
+      path: '/print/timeline/$loadId'
+      fullPath: '/print/timeline/$loadId'
+      preLoaderRoute: typeof AuthenticatedPrintTimelineLoadIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
   }

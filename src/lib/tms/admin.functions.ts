@@ -44,7 +44,7 @@ export const listDriverAccounts = createServerFn({ method: "GET" })
 
 export const createDriverAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: {
+  .validator((input: {
     email: string;
     password: string;
     employeeId: string;
@@ -95,7 +95,7 @@ export const createDriverAccount = createServerFn({ method: "POST" })
 
 export const setDriverPassword = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { userId: string; password: string }) => {
+  .validator((input: { userId: string; password: string }) => {
     if (input.password.length < 8) throw new Error("Password must be at least 8 characters.");
     return input;
   })
@@ -120,7 +120,7 @@ export const setDriverPassword = createServerFn({ method: "POST" })
 
 export const removeDriverAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { userId: string }) => input)
+  .validator((input: { userId: string }) => input)
   .handler(async ({ data, context }) => {
     await assertOwner(context as never);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
