@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { selectClass } from "@/components/tms/RecordForm";
 import type { Load } from "@/lib/tms/data";
 import { useTms } from "@/lib/tms/store";
-import { parseRateCon } from "@/lib/tms/ratecon.functions";
+import { parseRateCon, RATECON_SCAN_ENABLED } from "@/lib/tms/ratecon.functions";
 
 /** Company number primary, broker number underneath in smaller grey text. */
 export function LoadNumberCell({ load }: { load: Load }) {
@@ -143,14 +143,16 @@ export function LoadRefsPanel({ load }: { load: Load }) {
             <span className="text-muted-foreground">
               added {load.rateCon.addedOn} · {(load.rateCon.size / 1024).toFixed(0)} KB
             </span>
-            <button
-              type="button"
-              disabled={reading}
-              onClick={readScan}
-              className="rounded-sm border border-[#2f8f5b] bg-[#e9f6ef] px-2 py-0.5 font-medium text-success hover:bg-[#daf0e5] disabled:opacity-60"
-            >
-              {reading ? "Reading…" : "Read fields from scan"}
-            </button>
+            {RATECON_SCAN_ENABLED ? (
+              <button
+                type="button"
+                disabled={reading}
+                onClick={readScan}
+                className="rounded-sm border border-[#2f8f5b] bg-[#e9f6ef] px-2 py-0.5 font-medium text-success hover:bg-[#daf0e5] disabled:opacity-60"
+              >
+                {reading ? "Reading…" : "Read fields from scan"}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => {
@@ -184,7 +186,7 @@ export function LoadRefsPanel({ load }: { load: Load }) {
               Attach rate confirmation
             </button>
             <span className="text-muted-foreground">
-              Attach a photo or scan image and the broker number, rate and miles can be read off it.
+              Attach the rate confirmation (PDF or image) to keep it with the load.
             </span>
           </>
         )}

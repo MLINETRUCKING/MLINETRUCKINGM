@@ -6,7 +6,7 @@ import { DownloadDocLink } from "@/components/tms/PrintDoc";
 import { selectClass } from "@/components/tms/RecordForm";
 import { money, type Load } from "@/lib/tms/data";
 import { useTms } from "@/lib/tms/store";
-import { parseRateCon } from "@/lib/tms/ratecon.functions";
+import { parseRateCon, RATECON_SCAN_ENABLED } from "@/lib/tms/ratecon.functions";
 
 export const Route = createFileRoute("/_authenticated/ratecon")({
   head: () => ({
@@ -262,14 +262,16 @@ function RateConPage() {
                     <span className="text-muted-foreground">
                       added {load.rateCon.addedOn} · {(load.rateCon.size / 1024).toFixed(0)} KB
                     </span>
-                    <button
-                      type="button"
-                      disabled={reading}
-                      onClick={readScan}
-                      className="rounded-sm border border-[#2f8f5b] bg-[#e9f6ef] px-2 py-0.5 font-medium text-success hover:bg-[#daf0e5] disabled:opacity-60"
-                    >
-                      {reading ? "Reading…" : "Read fields from scan"}
-                    </button>
+                    {RATECON_SCAN_ENABLED ? (
+                      <button
+                        type="button"
+                        disabled={reading}
+                        onClick={readScan}
+                        className="rounded-sm border border-[#2f8f5b] bg-[#e9f6ef] px-2 py-0.5 font-medium text-success hover:bg-[#daf0e5] disabled:opacity-60"
+                      >
+                        {reading ? "Reading…" : "Read fields from scan"}
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => update("loads", load.id, { rateCon: undefined })}
@@ -288,7 +290,7 @@ function RateConPage() {
                       Attach scan
                     </button>
                     <span className="text-muted-foreground">
-                      A photo or scan image can be read automatically to fill the fields above.
+                      Attach the scanned sheet (PDF or image) to keep it with the load.
                     </span>
                   </>
                 )}
