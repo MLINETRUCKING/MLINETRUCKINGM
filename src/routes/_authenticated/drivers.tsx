@@ -8,7 +8,7 @@ import {
   listDriverAccounts,
   removeDriverAccount,
   setDriverPassword,
-} from "@/lib/tms/admin.functions";
+} from "@/features/drivers/accounts.functions";
 import { useTms } from "@/lib/tms/store";
 
 export const Route = createFileRoute("/_authenticated/drivers")({
