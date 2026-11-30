@@ -1,0 +1,531 @@
+// M-Line Link Operation — normalized data model.
+// All app tables live in the `tms` Postgres schema. The legacy `public.records`
+// table (one JSON row per thing) is left untouched for rollback and is no longer used.
+//
+// Conventions
+// - `id` is an internal UUID. `ref` is the human reference shown in the app
+//   (L-1001, E-3, T-2128, S-47190111 …), unique per organization.
+// - Money is Decimal(12,2). Business dates (pickup, hired on …) are DATE.
+// - Every business row carries organizationId; queries always filter by it.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["tms"]
+}
+
+// ───────────────────────── Tenancy & access ─────────────────────────
+
+model Organization {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  members      Member[]
+  settings     Settings?
+  employees    Employee[]
+  trucks       Truck[]
+  clients      Client[]
+  loads        Load[]
+  settlements  Settlement[]
+  expenses     Expense[]
+  maintenance  MaintenanceRecord[]
+  iftaEntries  IftaEntry[]
+
+  @@map("organizations")
+  @@schema("tms")
+}
+
+enum MemberRole {
+  OWNER  @map("owner")
+  DRIVER @map("driver")
+
+  @@map("member_role")
+  @@schema("tms")
+}
+
+/// A signed-in user's access to an organization. userId is the auth user id.
+model Member {
+  userId         String     @id @map("user_id") @db.Uuid
+  organizationId String     @map("organization_id") @db.Uuid
+  role           MemberRole
+  email          String?
+  displayName    String?    @map("display_name")
+  /// Drivers are linked to their employee record; owners usually aren't.
+  employeeId     String?    @unique @map("employee_id") @db.Uuid
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee     Employee?    @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@map("members")
+  @@schema("tms")
+}
+
+// ───────────────────────── Settings ─────────────────────────
+
+enum NumberReset {
+  NEVER   @map("never")
+  YEARLY  @map("yearly")
+  MONTHLY @map("monthly")
+
+  @@map("number_reset")
+  @@schema("tms")
+}
+
+model Settings {
+  organizationId       String      @id @map("organization_id") @db.Uuid
+  companyName          String      @default("") @map("company_name")
+  companyOwner         String      @default("") @map("company_owner")
+  companyAddress       String      @default("") @map("company_address")
+  companyPhone         String      @default("") @map("company_phone")
+  companyEmail         String      @default("") @map("company_email")
+  companyMc            String      @default("") @map("company_mc")
+  companyDot           String      @default("") @map("company_dot")
+  companyEin           String      @default("") @map("company_ein")
+  currency             String      @default("USD")
+  taxLabel             String      @default("Sales tax") @map("tax_label")
+  taxRate              Decimal     @default(0) @map("tax_rate") @db.Decimal(6, 3)
+  defaultTerms         String      @default("Net 30") @map("default_terms")
+  fuelSurchargePerMile Decimal     @default(0) @map("fuel_surcharge_per_mile") @db.Decimal(10, 4)
+  invoicePrefix        String      @default("INV-") @map("invoice_prefix")
+  invoiceNext          Int         @default(1001) @map("invoice_next")
+  receiptPrefix        String      @default("RCT-") @map("receipt_prefix")
+  receiptNext          Int         @default(1001) @map("receipt_next")
+  pad                  Int         @default(4)
+  numberReset          NumberReset @default(NEVER) @map("number_reset")
+  sequencePeriod       String      @default("") @map("sequence_period")
+  onboarded            Boolean     @default(false)
+  updatedAt            DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("settings")
+  @@schema("tms")
+}
+
+// ───────────────────────── People & equipment ─────────────────────────
+
+enum PayType {
+  PER_MILE   @map("Per mile")
+  PERCENTAGE @map("Percentage")
+  HOURLY     @map("Hourly")
+
+  @@map("pay_type")
+  @@schema("tms")
+}
+
+enum EmployeeStatus {
+  ACTIVE   @map("Active")
+  ON_LEAVE @map("On leave")
+
+  @@map("employee_status")
+  @@schema("tms")
+}
+
+enum DriverType {
+  OWNER_OPERATOR @map("Owner operator")
+  COMPANY_DRIVER @map("Company driver")
+
+  @@map("driver_type")
+  @@schema("tms")
+}
+
+enum PercentBasis {
+  GROSS    @map("gross")
+  LINEHAUL @map("linehaul")
+
+  @@map("percent_basis")
+  @@schema("tms")
+}
+
+enum PayFrequency {
+  WEEKLY   @map("Weekly")
+  BIWEEKLY @map("Biweekly")
+
+  @@map("pay_frequency")
+  @@schema("tms")
+}
+
+model Employee {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  ref            String
+  name           String
+  role           String         @default("Company Driver")
+  cdl            String         @default("")
+  phone          String         @default("")
+  payType        PayType        @default(PER_MILE) @map("pay_type")
+  payRate        Decimal        @default(0) @map("pay_rate") @db.Decimal(10, 4)
+  hiredOn        DateTime?      @map("hired_on") @db.Date
+  status         EmployeeStatus @default(ACTIVE)
+  driverType     DriverType?    @map("driver_type")
+  percent        Decimal?       @db.Decimal(6, 3)
+  percentBasis   PercentBasis?  @map("percent_basis")
+  payFrequency   PayFrequency?  @map("pay_frequency")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fixedDeductions FixedDeduction[]
+  loads           Load[]
+  settlements     Settlement[]
+  expenses        Expense[]
+  member          Member?
+
+  @@unique([organizationId, ref])
+  @@index([organizationId, name])
+  @@map("employees")
+  @@schema("tms")
+}
+
+/// Recurring per-driver deduction applied to every settlement (insurance, ELD …).
+model FixedDeduction {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeId String  @map("employee_id") @db.Uuid
+  ref        String
+  label      String
+  amount     Decimal @db.Decimal(12, 2)
+  position   Int     @default(0)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, ref])
+  @@map("employee_fixed_deductions")
+  @@schema("tms")
+}
+
+enum TruckStatus {
+  ACTIVE         @map("Active")
+  IN_SHOP        @map("In shop")
+  OUT_OF_SERVICE @map("Out of service")
+
+  @@map("truck_status")
+  @@schema("tms")
+}
+
+model Truck {
+  id                   String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String      @map("organization_id") @db.Uuid
+  ref                  String
+  unit                 String
+  year                 Int?
+  make                 String      @default("")
+  model                String      @default("")
+  vin                  String      @default("")
+  plate                String      @default("")
+  odometer             Int         @default(0)
+  lastServiceMiles     Int         @default(0) @map("last_service_miles")
+  serviceIntervalMiles Int         @default(25000) @map("service_interval_miles")
+  status               TruckStatus @default(ACTIVE)
+  createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  loads        Load[]
+  expenses     Expense[]
+  maintenance  MaintenanceRecord[]
+
+  @@unique([organizationId, ref])
+  @@map("trucks")
+  @@schema("tms")
+}
+
+/// Customers billed for loads (shippers / brokers).
+model Client {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  ref            String
+  name           String
+  contact        String   @default("")
+  phone          String   @default("")
+  email          String   @default("")
+  address        String   @default("")
+  terms          String   @default("")
+  openBalance    Decimal  @default(0) @map("open_balance") @db.Decimal(12, 2)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  loads        Load[]
+
+  @@unique([organizationId, ref])
+  @@index([organizationId, name])
+  @@map("clients")
+  @@schema("tms")
+}
+
+// ───────────────────────── Loads ─────────────────────────
+
+enum LoadStatus {
+  BOOKED     @map("Booked")
+  IN_TRANSIT @map("In transit")
+  DELIVERED  @map("Delivered")
+  INVOICED   @map("Invoiced")
+
+  @@map("load_status")
+  @@schema("tms")
+}
+
+enum InvoiceStatus {
+  NOT_INVOICED @map("Not invoiced")
+  SENT         @map("Sent")
+  PAID         @map("Paid")
+
+  @@map("invoice_status")
+  @@schema("tms")
+}
+
+model Load {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String        @map("organization_id") @db.Uuid
+  ref              String
+  /// Company load number (auto-sequenced, overridable).
+  loadNumber       String?       @map("load_number")
+  brokerLoadNumber String?       @map("broker_load_number")
+  brokerName       String?       @map("broker_name")
+  brokerMc         String?       @map("broker_mc")
+  clientId         String?       @map("client_id") @db.Uuid
+  driverId         String?       @map("driver_id") @db.Uuid
+  truckId          String?       @map("truck_id") @db.Uuid
+  origin           String        @default("")
+  destination      String        @default("")
+  miles            Int           @default(0)
+  pickupDate       DateTime?     @map("pickup_date") @db.Date
+  deliveryDate     DateTime?     @map("delivery_date") @db.Date
+  rate             Decimal       @default(0) @db.Decimal(12, 2)
+  fuelSurcharge    Decimal       @default(0) @map("fuel_surcharge") @db.Decimal(12, 2)
+  accessorials     Decimal       @default(0) @db.Decimal(12, 2)
+  accessorialNote  String        @default("") @map("accessorial_note")
+  status           LoadStatus    @default(BOOKED)
+  commodity        String        @default("")
+  weightLbs        Int           @default(0) @map("weight_lbs")
+  poNumber         String        @default("") @map("po_number")
+  notes            String        @default("")
+  invoiceStatus    InvoiceStatus @default(NOT_INVOICED) @map("invoice_status")
+  invoiceDate      DateTime?     @map("invoice_date") @db.Date
+  paidDate         DateTime?     @map("paid_date") @db.Date
+  invoiceNumber    String?       @map("invoice_number")
+  receiptNumber    String?       @map("receipt_number")
+  /// Manual pay-period override: Monday of the week this load settles in.
+  settlementWeek   DateTime?     @map("settlement_week") @db.Date
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client          Client?          @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  driver          Employee?        @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  truck           Truck?           @relation(fields: [truckId], references: [id], onDelete: SetNull)
+  stops           LoadStop[]
+  documents       LoadDocument[]
+  settlementLoads SettlementLoad[]
+  expenses        Expense[]
+
+  @@unique([organizationId, ref])
+  @@index([organizationId, pickupDate])
+  @@index([organizationId, status])
+  @@index([driverId])
+  @@index([truckId])
+  @@index([clientId])
+  @@map("loads")
+  @@schema("tms")
+}
+
+/// Intermediate stop between origin and destination, in order.
+model LoadStop {
+  id       String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  loadId   String @map("load_id") @db.Uuid
+  position Int
+  location String
+
+  load Load @relation(fields: [loadId], references: [id], onDelete: Cascade)
+
+  @@unique([loadId, position])
+  @@map("load_stops")
+  @@schema("tms")
+}
+
+enum DocumentKind {
+  RATE_CON @map("rate_con")
+
+  @@map("document_kind")
+  @@schema("tms")
+}
+
+/// Files kept with a load. Content stays inline (data URL) until file storage moves to R2.
+/// Kept in its own table so load lists never fetch file contents.
+model LoadDocument {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  loadId    String       @map("load_id") @db.Uuid
+  kind      DocumentKind @default(RATE_CON)
+  name      String
+  mimeType  String       @map("mime_type")
+  sizeBytes Int          @map("size_bytes")
+  addedOn   DateTime     @map("added_on") @db.Date
+  dataUrl   String       @map("data_url")
+
+  load Load @relation(fields: [loadId], references: [id], onDelete: Cascade)
+
+  @@unique([loadId, kind])
+  @@map("load_documents")
+  @@schema("tms")
+}
+
+// ───────────────────────── Settlements (driver pay) ─────────────────────────
+
+enum SettlementStatus {
+  OPEN @map("Open")
+  PAID @map("Paid")
+
+  @@map("settlement_status")
+  @@schema("tms")
+}
+
+model Settlement {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  ref            String
+  employeeId     String?          @map("employee_id") @db.Uuid
+  /// Driver name at the time of settlement (kept for the printed record).
+  driverName     String           @map("driver_name")
+  periodStart    DateTime         @map("period_start") @db.Date
+  periodEnd      DateTime         @map("period_end") @db.Date
+  weeks          Int              @default(1)
+  status         SettlementStatus @default(OPEN)
+  note           String           @default("")
+  createdOn      DateTime         @map("created_on") @db.Date
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee     Employee?              @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  loads        SettlementLoad[]
+  deductions   SettlementDeduction[]
+
+  @@unique([organizationId, ref])
+  @@index([employeeId])
+  @@map("settlements")
+  @@schema("tms")
+}
+
+model SettlementLoad {
+  settlementId String @map("settlement_id") @db.Uuid
+  loadId       String @map("load_id") @db.Uuid
+  position     Int    @default(0)
+
+  settlement Settlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  load       Load       @relation(fields: [loadId], references: [id], onDelete: Cascade)
+
+  @@id([settlementId, loadId])
+  @@index([loadId])
+  @@map("settlement_loads")
+  @@schema("tms")
+}
+
+model SettlementDeduction {
+  id           String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  settlementId String  @map("settlement_id") @db.Uuid
+  ref          String
+  label        String
+  amount       Decimal @db.Decimal(12, 2)
+  /// Auto-generated lines (like period fuel) are recalculated, not typed by hand.
+  auto         Boolean @default(false)
+  position     Int     @default(0)
+
+  settlement Settlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+
+  @@unique([settlementId, ref])
+  @@map("settlement_deductions")
+  @@schema("tms")
+}
+
+// ───────────────────────── Costs & compliance ─────────────────────────
+
+enum ExpenseCategory {
+  FUEL      @map("Fuel")
+  TOLLS     @map("Tolls")
+  REPAIRS   @map("Repairs")
+  INSURANCE @map("Insurance")
+  PERMITS   @map("Permits")
+  OTHER     @map("Other")
+
+  @@map("expense_category")
+  @@schema("tms")
+}
+
+model Expense {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  ref            String
+  date           DateTime        @db.Date
+  category       ExpenseCategory
+  truckId        String?         @map("truck_id") @db.Uuid
+  loadId         String?         @map("load_id") @db.Uuid
+  driverId       String?         @map("driver_id") @db.Uuid
+  /// Two-letter jurisdiction (IFTA).
+  state          String          @default("")
+  vendor         String          @default("")
+  gallons        Decimal         @default(0) @db.Decimal(10, 3)
+  amount         Decimal         @db.Decimal(12, 2)
+  note           String          @default("")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  truck        Truck?       @relation(fields: [truckId], references: [id], onDelete: SetNull)
+  load         Load?        @relation(fields: [loadId], references: [id], onDelete: SetNull)
+  driver       Employee?    @relation(fields: [driverId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, ref])
+  @@index([organizationId, date])
+  @@index([truckId])
+  @@index([loadId])
+  @@index([driverId])
+  @@map("expenses")
+  @@schema("tms")
+}
+
+model MaintenanceRecord {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  ref            String
+  truckId        String   @map("truck_id") @db.Uuid
+  date           DateTime @db.Date
+  odometer       Int      @default(0)
+  type           String
+  vendor         String   @default("")
+  cost           Decimal  @default(0) @db.Decimal(12, 2)
+  note           String   @default("")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  truck        Truck        @relation(fields: [truckId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, ref])
+  @@index([truckId, date])
+  @@map("maintenance_records")
+  @@schema("tms")
+}
+
+model IftaEntry {
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  ref            String
+  /// e.g. "2026-Q3"
+  quarter        String
+  state          String
+  miles          Int     @default(0)
+  taxPaidGallons Decimal @default(0) @map("tax_paid_gallons") @db.Decimal(10, 3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, ref])
+  @@index([organizationId, quarter])
+  @@map("ifta_entries")
+  @@schema("tms")
+}
