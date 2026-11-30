@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireAccess } from "../auth/server/membership";
+import { requireAccess } from "../auth/access.middleware";
 import { kindSchema } from "./schemas";
 import {
   assignDocumentNumber,

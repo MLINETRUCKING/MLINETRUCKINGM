@@ -1,7 +1,9 @@
 /**
  * Exercises the server data layer against a database holding the migrated data.
  * Usage: DATABASE_URL=postgres://… bun scripts/verify-data-layer.ts <ownerUserId>
+ * Never run against production: it writes and deletes test records.
  */
+process.env.PRISMA_LOG_QUERIES = "1";
 import { resolveAccess } from "@/features/auth/server/membership";
 import {
   assignDocumentNumber,
@@ -66,7 +68,7 @@ const extra = Array.from({ length: 40 }, (_, i) => ({ ...ws.loads[1], id: `L-TMP
 for (const l of extra) await saveRecord(owner!, "loads", l);
 queries = 0;
 const bigger = await loadWorkspace(owner!);
-check("query count doesn't grow with rows (no N+1)", queries === small && bigger.loads.length === ws.loads.length + 40, `${small} queries for ${ws.loads.length} loads, ${queries} for ${bigger.loads.length}`);
+check("query count doesn't grow with rows (no N+1)", small > 0 && queries === small && bigger.loads.length === ws.loads.length + 40, `${small} queries for ${ws.loads.length} loads, ${queries} for ${bigger.loads.length}`);
 for (const l of extra) await deleteRecord(owner!, "loads", l.id);
 
 // Driver isolation: link a driver login to E-1 (james) and check what they see.
@@ -80,7 +82,8 @@ await db().member.upsert({
 const driver = (await resolveAccess(driverUser, null))!;
 const dws = await loadWorkspace(driver);
 check("driver sees only own loads", dws.loads.length > 0 && dws.loads.every((l) => l.driver === "james"), dws.loads.map((l) => l.id).join(","));
-check("driver gets no back-office data", !dws.employees.length && !dws.settlements.length && !dws.clients.length && !dws.expenses.length);
+check("driver gets no back-office data", !dws.settlements.length && !dws.clients.length && !dws.expenses.length);
+check("driver sees only their own employee record, without pay", dws.employees.length === 1 && dws.employees[0].name === "james" && dws.employees[0].payRate === 0 && !dws.employees[0].fixedDeductions?.length);
 
 const own = dws.loads[0];
 await saveRecord(driver, "loads", { ...own, status: "In transit", rate: 1 });

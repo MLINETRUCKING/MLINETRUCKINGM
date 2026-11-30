@@ -55,7 +55,11 @@ export async function loadWorkspace(access: Access): Promise<TmsState> {
     isOwner ? prisma.client.findMany({ where: { organizationId }, orderBy: { name: "asc" } }) : [],
     isOwner
       ? prisma.employee.findMany({ where: { organizationId }, include: employeeInclude, orderBy: { ref: "asc" } })
-      : [],
+      : // Drivers only get their own record, without pay details, so their loads show their name.
+        prisma.employee.findMany({
+          where: { organizationId, id: access.employeeId ?? "00000000-0000-0000-0000-000000000000" },
+          include: employeeInclude,
+        }),
     isOwner
       ? prisma.settlement.findMany({ where: { organizationId }, include: settlementInclude, orderBy: { createdAt: "desc" } })
       : [],
@@ -73,7 +77,11 @@ export async function loadWorkspace(access: Access): Promise<TmsState> {
     loads: loads.map(loadToUi),
     trucks: trucks.map(truckToUi),
     clients: clients.map(clientToUi),
-    employees: employees.map(employeeToUi),
+    employees: employees.map(employeeToUi).map((e) =>
+      isOwner
+        ? e
+        : { ...e, cdl: "", payRate: 0, percent: undefined, percentBasis: undefined, fixedDeductions: [] },
+    ),
     settlements: settlements.map(settlementToUi),
     expenses: expenses.map(expenseToUi),
     maintenance: maintenance.map(maintenanceToUi),

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { db } from "@/lib/db.server";
 
-import { requireOwner } from "../auth/server/membership";
+import { requireOwner } from "../auth/access.middleware";
 
 /**
  * Driver logins. Sign-in itself is still Supabase Auth (until the Better Auth phase);

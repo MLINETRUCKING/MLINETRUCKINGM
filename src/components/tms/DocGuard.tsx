@@ -33,7 +33,7 @@ export function DocDownload({
   kind: "invoice" | "receipt";
   label: string;
 }) {
-  const { state, settings, update, issueNumber } = useTms();
+  const { state, settings, assignNumber } = useTms();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -52,13 +52,24 @@ export function DocDownload({
   const errors = errorsOf(issues);
   const warnings = warningsOf(issues);
 
-  function generate() {
-    const patch: Partial<Load> = {};
-    if (kind === "invoice" && !load.invoiceNumber) patch.invoiceNumber = issueNumber("invoice");
-    if (kind === "receipt" && !load.receiptNumber) patch.receiptNumber = issueNumber("receipt");
-    if (Object.keys(patch).length) update("loads", load.id, patch);
+  async function generate() {
     setOpen(false);
-    window.open(`/print/${kind}/${load.id}?print=1`, "_blank", "noreferrer");
+    const url = `/print/${kind}/${load.id}?print=1`;
+    const has = kind === "invoice" ? load.invoiceNumber : load.receiptNumber;
+    if (has) {
+      window.open(url, "_blank", "noreferrer");
+      return;
+    }
+    // Open the tab right away (keeps pop-up blockers happy), then point it at the
+    // document once the server has issued the number.
+    const tab = window.open("about:blank", "_blank");
+    try {
+      await assignNumber(load.id, kind);
+      if (tab) tab.location.href = url;
+      else window.open(url, "_blank", "noreferrer");
+    } catch {
+      tab?.close();
+    }
   }
 
   const blocked = errors.length > 0;

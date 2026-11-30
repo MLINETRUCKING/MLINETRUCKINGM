@@ -21,9 +21,8 @@ Budget ceiling at peak traffic: **~$30/month** (Vercel Pro $20 + Prisma Postgres
 
 ## Phases
 
-1. **Lovable → Vercel, everything else as is.** ✅ Code off Lovable, on GitHub, auto-deploys to Vercel, Vercel Supabase connected.
-   Remaining: run the one-time data copy SQL; decide on public access (custom domain or disable Vercel Authentication).
-2. **Normalize the database with Prisma** *(moved ahead of auth — see below)*.
+1. **Lovable → Vercel, everything else as is.** ✅ Done. Live at www.mlinetrucking.company (Vercel project `mline-dispatch`, Vercel-managed Supabase).
+2. **Normalize the database with Prisma** *(moved ahead of auth)*. ✅ Built — see "Phase 2 notes".
    - Replace the single `records` (owner_id, kind, row_id, jsonb) table with real tables: organizations/members, employees (drivers), trucks, clients/brokers, loads, load stops, settlements, settlement deductions, expenses, fuel, settings, etc.
    - Prisma schema + `prisma migrate` for every change; data-migration script from `records` into the new tables, verified by row counts and totals.
    - All reads/writes move to server functions (no direct browser → database access).
@@ -33,7 +32,7 @@ Budget ceiling at peak traffic: **~$30/month** (Vercel Pro $20 + Prisma Postgres
    - Better Auth tables via Prisma; migrate the 3 existing users, keeping their bcrypt password hashes (custom verify), so nobody resets passwords.
    - Roles: owner / driver (driver sees only own loads) enforced in server functions.
    - Turnstile on sign-in and owner sign-up.
-   - Replace Supabase Realtime (tied to Supabase Auth) — see open decision.
+   - Enables true server-side rendering of signed-in pages (cookie sessions); today they render in the browser (`ssr: false`) because the Supabase session lives in browser storage.
 4. **Decide: move the database to Prisma Postgres?** Ask before doing it. If yes, migrate and sunset Supabase.
 5. **Cloudflare R2 for files** — only if needed (rate-con scans and documents currently live inside records).
 6. **Sentry** monitoring (client + server, source maps, release tracking).
@@ -54,3 +53,13 @@ Per-user, authenticated data is never cached at the CDN.
 ## Cost notes
 - Supabase free tier pauses after 1 week of inactivity.
 - Removing the react-three-fiber 3D login backdrop (≈2 MB server bundle) also satisfies "no background animations".
+
+## Phase 2 notes
+- 16 tables in the `tms` schema; foreign keys replace name-based links (a load's driver, a settlement's loads, an expense's truck …). Renaming a driver no longer orphans their loads.
+- One-time data migration copies `public.records` atomically; legacy tables stay for rollback (deploying the previous version reads them again).
+- All data goes through server functions (zod-validated, role-checked). Drivers receive only their own loads and may change only operational fields (status, notes, rate con, reference numbers).
+- Invoice/receipt numbers are issued in a transaction under a row lock — never duplicated. Imports/restores are all-or-nothing.
+- Live updates: refetch on tab focus + every 30 s (Supabase Realtime removed). Edits apply instantly and save in order per record.
+- Removed: 3D sign-in backdrop (three.js, ~2 MB), browser-side data cache in localStorage.
+- Known: L-1001 referenced a truck "T-002" that never existed → no truck. Logins reena7975@ and dispatch.mline@ have no business membership (as before).
+- Known: Prisma 7 runs relation queries concurrently inside a transaction; `pg` 8 queues them safely but warns (would break on `pg` 9 — keep `pg` on 8.x until Prisma addresses it).

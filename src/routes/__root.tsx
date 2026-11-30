@@ -13,7 +13,7 @@ import appCss from "../styles.css?url";
 
 import { supabase } from "@/integrations/supabase/client";
 import { TmsProvider } from "@/lib/tms/store";
-import { Backdrop3D } from "@/components/tms/Backdrop3D";
+import { Toaster } from "@/components/ui/sonner";
 
 
 function NotFoundComponent() {
@@ -120,11 +120,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <TmsProvider>
-        <Backdrop3D />
-        <div className="relative z-10">
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
-        </div>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+        <Toaster position="bottom-right" richColors closeButton />
       </TmsProvider>
     </QueryClientProvider>
   );

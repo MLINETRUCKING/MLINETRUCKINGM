@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   useCallback,
@@ -8,15 +9,21 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { toast } from "sonner";
+
+import { supabase } from "@/integrations/supabase/client";
 import {
-  CLIENTS,
-  EMPLOYEES,
-  EXPENSES,
-  IFTA,
-  LOADS,
-  MAINTENANCE,
-  SETTLEMENTS,
-  TRUCKS,
+  assignDocNumberFn,
+  deleteRecordFn,
+  getWorkspace,
+  replaceRecordsFn,
+  resetWorkspaceFn,
+  saveRecordFn,
+  saveSettingsFn,
+} from "@/features/workspace/workspace.functions";
+import type { MemberInfo } from "@/features/workspace/server/workspace.service";
+
+import {
   type Client,
   type Employee,
   type Expense,
@@ -27,26 +34,7 @@ import {
   type Truck,
   setMoneyCurrency,
 } from "./data";
-
-import {
-  DEFAULT_SETTINGS,
-  formatDocNumber,
-  periodKey,
-  type TmsSettings,
-} from "./settings";
-import { supabase } from "@/integrations/supabase/client";
-import {
-  deleteKind,
-  deleteRow,
-  fetchMembership,
-  fetchRecords,
-  pushRow,
-  pushRows,
-  pushSettings,
-  type Membership,
-} from "./cloud";
-
-const STORAGE_KEY = "blh-tms-v2";
+import { DEFAULT_SETTINGS, type TmsSettings } from "./settings";
 
 export interface TmsState {
   loads: Load[];
@@ -60,48 +48,42 @@ export interface TmsState {
   settings: TmsSettings;
 }
 
-const seed = (): TmsState => ({
-  loads: LOADS.map((l) => ({
-    invoiceStatus: l.status === "Invoiced" ? ("Sent" as const) : ("Not invoiced" as const),
-    truckId: "",
-    ...l,
-  })),
-  clients: [...CLIENTS],
-  employees: [...EMPLOYEES],
-  trucks: [...TRUCKS],
-  expenses: [...EXPENSES],
-  maintenance: [...MAINTENANCE],
-  ifta: [...IFTA],
-  settlements: [...SETTLEMENTS],
+export type Membership = MemberInfo;
+
+type Key = Exclude<keyof TmsState, "settings">;
+type Row<K extends Key> = TmsState[K][number];
+
+const empty = (): TmsState => ({
+  loads: [],
+  clients: [],
+  employees: [],
+  trucks: [],
+  expenses: [],
+  maintenance: [],
+  ifta: [],
+  settlements: [],
   settings: { ...DEFAULT_SETTINGS, company: { ...DEFAULT_SETTINGS.company } },
 });
 
-type Key = Exclude<keyof TmsState, "settings">;
-
-const KEYS: Key[] = [
-  "loads",
-  "clients",
-  "employees",
-  "trucks",
-  "expenses",
-  "maintenance",
-  "ifta",
-  "settlements",
-];
-
+interface Workspace {
+  member: Membership;
+  state: TmsState;
+}
 
 interface Api {
   state: TmsState;
+  /** True once the first server load has finished. */
   hydrated: boolean;
-  add: <K extends Key>(key: K, row: TmsState[K][number]) => void;
-  update: <K extends Key>(key: K, id: string, patch: Partial<TmsState[K][number]>) => void;
+  add: <K extends Key>(key: K, row: Row<K>) => void;
+  update: <K extends Key>(key: K, id: string, patch: Partial<Row<K>>) => void;
   remove: (key: Key, id: string) => void;
-  replace: <K extends Key>(key: K, rows: TmsState[K]) => void;
+  /** Replace every record of one kind (backup restore / import). All-or-nothing on the server. */
+  replace: <K extends Key>(key: K, rows: TmsState[K]) => Promise<void>;
   settings: TmsSettings;
   updateSettings: (patch: Partial<TmsSettings>) => void;
-  /** Consume and return the next invoice/receipt number, honouring sequence resets. */
-  issueNumber: (kind: "invoice" | "receipt") => string;
-  resetAll: () => void;
+  /** Give a load its invoice/receipt number (issued once, atomically, on the server). */
+  assignNumber: (loadId: string, kind: "invoice" | "receipt") => Promise<string>;
+  resetAll: () => Promise<void>;
   /** Signed-in account, business and permission level (null while loading / signed out). */
   member: Membership | null;
   isOwner: boolean;
@@ -110,271 +92,229 @@ interface Api {
 
 const Ctx = createContext<Api | null>(null);
 
+/** How often open screens pick up changes made by other people. */
+const REFRESH_MS = 30_000;
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
+
+/**
+ * Saves are queued per record: only the newest version is sent, one at a time, so an
+ * older save can never land after a newer one (e.g. while typing in a field).
+ */
+type Pending = { kind: Key | "settings"; id: string; value: unknown; deleted?: boolean };
+
 export function TmsProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<TmsState>(seed);
-  const [hydrated, setHydrated] = useState(false);
-  const [member, setMember] = useState<Membership | null>(null);
-  const ownerRef = useRef<string | null>(null);
-  const canWriteAll = member?.role === "owner";
-
-  ownerRef.current = member?.ownerId ?? null;
-
-  // Fast local cache first so the console renders instantly.
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<TmsState>;
-        setState((prev) => ({
-          ...prev,
-          ...parsed,
-          settings: {
-            ...prev.settings,
-            ...(parsed.settings ?? {}),
-            company: { ...prev.settings.company, ...(parsed.settings?.company ?? {}) },
-          },
-        }));
-      }
-    } catch {
-      /* corrupt or unavailable storage — keep seed data */
-    }
-    setHydrated(true);
-  }, []);
-
-  const loadCloud = useCallback(async () => {
-    const m = await fetchMembership().catch(() => null);
-    setMember(m);
-    if (!m) return;
-    if (m.role !== "owner") {
-      // Drivers never hold the back-office records, even from a shared browser cache.
-      setState((prev) => ({
-        ...prev,
-        clients: [],
-        employees: [],
-        expenses: [],
-        maintenance: [],
-        ifta: [],
-        settlements: [],
-
-      }));
-    }
-    if (!m.ownerId) return;
-    try {
-      const { groups, settings } = await fetchRecords(m.ownerId);
-      setState((prev) => {
-        const next: TmsState = { ...prev };
-        for (const key of KEYS) {
-          if (groups[key]) next[key] = groups[key] as never;
-        }
-        if (settings) {
-          const s = settings as Partial<TmsSettings>;
-          next.settings = {
-            ...prev.settings,
-            ...s,
-            company: { ...prev.settings.company, ...(s.company ?? {}) },
-          };
-        }
-        return next;
-      });
-
-      // First sign-in on a browser that already holds local records: upload them once.
-      if (m.role === "owner") {
-        setState((prev) => {
-          for (const key of KEYS) {
-            const rows = prev[key] as { id: string }[];
-            if (!groups[key]?.length && rows.length) void pushRows(m.ownerId!, key, rows);
-          }
-          if (!settings) void pushSettings(m.ownerId!, prev.settings);
-          return prev;
-        });
-      }
-    } catch {
-      /* offline or not permitted — keep what we have */
-    }
-  }, []);
+  const queryClient = useQueryClient();
+  const [userId, setUserId] = useState<string | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
 
   useEffect(() => {
-    void loadCloud();
-  }, [loadCloud]);
-
-  // Live updates: every device on this business sees loads as they change.
-  const ownerId = member?.ownerId ?? null;
-  useEffect(() => {
-    if (!ownerId) return;
-    const channel = supabase
-      .channel(`records-${ownerId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "records", filter: `owner_id=eq.${ownerId}` },
-        (payload) => {
-          const row = (payload.new ?? payload.old) as
-            | { kind?: string; row_id?: string; data?: unknown }
-            | undefined;
-          if (!row?.kind || !row.row_id) return;
-          const kind = row.kind as Key | "settings";
-
-          if (kind === "settings") {
-            if (payload.eventType === "DELETE") return;
-            const s = (payload.new as { data?: Partial<TmsSettings> }).data ?? {};
-            setState((prev) => ({
-              ...prev,
-              settings: {
-                ...prev.settings,
-                ...s,
-                company: { ...prev.settings.company, ...(s.company ?? {}) },
-              },
-            }));
-            return;
-          }
-          if (!KEYS.includes(kind as Key)) return;
-
-          setState((prev) => {
-            const rows = prev[kind as Key] as { id: string }[];
-            if (payload.eventType === "DELETE") {
-              return { ...prev, [kind]: rows.filter((r) => r.id !== row.row_id) } as TmsState;
-            }
-            const incoming = (payload.new as { data?: { id: string } }).data;
-            if (!incoming?.id) return prev;
-            const exists = rows.some((r) => r.id === incoming.id);
-            const next = exists
-              ? rows.map((r) => (r.id === incoming.id ? { ...r, ...incoming } : r))
-              : [incoming, ...rows];
-            return { ...prev, [kind]: next } as TmsState;
-          });
-        },
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [ownerId]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      /* storage full or blocked */
-    }
-  }, [state, hydrated]);
-
-  const add: Api["add"] = useCallback((key, row) => {
-    setState((prev) => ({ ...prev, [key]: [row, ...(prev[key] as unknown[])] }) as TmsState);
-    if (ownerRef.current) void pushRow(ownerRef.current, key, row as { id: string });
-  }, []);
-
-  const update: Api["update"] = useCallback((key, id, patch) => {
-    setState((prev) => {
-      const rows = (prev[key] as { id: string }[]).map((r) =>
-        r.id === id ? { ...r, ...patch } : r,
-      );
-      const changed = rows.find((r) => r.id === id);
-      if (ownerRef.current && changed) void pushRow(ownerRef.current, key, changed);
-      return { ...prev, [key]: rows } as TmsState;
+    void supabase.auth.getSession().then(({ data }) => {
+      setUserId(data.session?.user.id ?? null);
+      setSessionChecked(true);
     });
-  }, []);
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user.id ?? null);
+      if (!session) queryClient.removeQueries({ queryKey: ["workspace"] });
+    });
+    return () => data.subscription.unsubscribe();
+  }, [queryClient]);
 
-  const remove: Api["remove"] = useCallback((key, id) => {
-    setState(
-      (prev) =>
-        ({
-          ...prev,
-          [key]: (prev[key] as { id: string }[]).filter((r) => r.id !== id),
-        }) as TmsState,
-    );
-    if (ownerRef.current) void deleteRow(ownerRef.current, key, id);
-  }, []);
+  const queryKey = useMemo(() => ["workspace", userId] as const, [userId]);
 
-  const replace: Api["replace"] = useCallback((key, rows) => {
-    setState((prev) => ({ ...prev, [key]: rows }) as TmsState);
-    if (ownerRef.current) {
-      const owner = ownerRef.current;
-      void deleteKind(owner, key).then(() => pushRows(owner, key, rows as { id: string }[]));
+  // Local edits not yet confirmed by the server; re-applied over every fetch.
+  const pending = useRef(new Map<string, Pending>());
+  const inFlight = useRef(new Set<string>());
+
+  const overlay = useCallback((ws: Workspace): Workspace => {
+    if (!pending.current.size) return ws;
+    const state = { ...ws.state };
+    for (const p of pending.current.values()) {
+      if (p.kind === "settings") {
+        state.settings = p.value as TmsSettings;
+        continue;
+      }
+      const rows = state[p.kind] as { id: string }[];
+      const without = rows.filter((r) => r.id !== p.id);
+      state[p.kind] = (p.deleted ? without : rows.some((r) => r.id === p.id)
+        ? rows.map((r) => (r.id === p.id ? (p.value as { id: string }) : r))
+        : [p.value as { id: string }, ...rows]) as never;
     }
+    return { ...ws, state };
   }, []);
+
+  const query = useQuery({
+    queryKey,
+    queryFn: async () => overlay((await getWorkspace()) as Workspace),
+    enabled: !!userId,
+    staleTime: 10_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: REFRESH_MS,
+    retry: 1,
+  });
+
+  const workspace = query.data;
+  const state = workspace?.state ?? empty();
+  const member = workspace?.member ?? null;
+
+  // Shown once if the account isn't linked to a business, or the server is unreachable.
+  useEffect(() => {
+    if (query.error) toast.error(errorText(query.error));
+  }, [query.error]);
 
   useEffect(() => {
     setMoneyCurrency(state.settings?.currency ?? "USD");
   }, [state.settings?.currency]);
 
-  const updateSettings: Api["updateSettings"] = useCallback((patch) => {
-    setState((prev) => {
-      const settings = {
-        ...prev.settings,
-        ...patch,
-        company: { ...prev.settings.company, ...(patch.company ?? {}) },
-      };
-      if (ownerRef.current) void pushSettings(ownerRef.current, settings);
-      return { ...prev, settings };
-    });
-  }, []);
+  /** Apply a change to the cached workspace immediately. */
+  const patchCache = useCallback(
+    (fn: (s: TmsState) => TmsState) => {
+      queryClient.setQueryData<Workspace>(queryKey, (ws) => (ws ? { ...ws, state: fn(ws.state) } : ws));
+    },
+    [queryClient, queryKey],
+  );
 
-  const issueNumber: Api["issueNumber"] = useCallback((kind) => {
-    let issued = "";
-    setState((prev) => {
-      const s = prev.settings;
-      const period = periodKey(s.numberReset);
-      const fresh = s.numberReset !== "never" && s.sequencePeriod !== period;
-      const seq = fresh ? 1 : kind === "invoice" ? s.invoiceNext : s.receiptNext;
-      issued = formatDocNumber(
-        kind === "invoice" ? s.invoicePrefix : s.receiptPrefix,
-        seq,
-        s.pad,
-        period,
-      );
-      const nextSeq = seq + 1;
-      const settings = {
+  const flush = useCallback(
+    async (slot: string) => {
+      if (inFlight.current.has(slot)) return;
+      inFlight.current.add(slot);
+      try {
+        while (pending.current.has(slot)) {
+          const job = pending.current.get(slot)!;
+          try {
+            if (job.kind === "settings") await saveSettingsFn({ data: job.value as never });
+            else if (job.deleted) await deleteRecordFn({ data: { kind: job.kind, id: job.id } });
+            else await saveRecordFn({ data: { kind: job.kind, row: job.value as never } });
+            // Only clear if nothing newer was queued while this one was saving.
+            if (pending.current.get(slot) === job) pending.current.delete(slot);
+          } catch (e) {
+            if (pending.current.get(slot) === job) pending.current.delete(slot);
+            toast.error(errorText(e));
+            // Show the server's truth again.
+            void queryClient.invalidateQueries({ queryKey });
+          }
+        }
+      } finally {
+        inFlight.current.delete(slot);
+      }
+    },
+    [queryClient, queryKey],
+  );
+
+  const enqueue = useCallback(
+    (p: Pending) => {
+      const slot = `${p.kind}:${p.id}`;
+      pending.current.set(slot, p);
+      void flush(slot);
+    },
+    [flush],
+  );
+
+  const add: Api["add"] = useCallback(
+    (key, row) => {
+      const r = row as { id: string };
+      patchCache((s) => ({ ...s, [key]: [r, ...(s[key] as { id: string }[]).filter((x) => x.id !== r.id)] }));
+      enqueue({ kind: key, id: r.id, value: r });
+    },
+    [patchCache, enqueue],
+  );
+
+  const update: Api["update"] = useCallback(
+    (key, id, patch) => {
+      let changed: { id: string } | undefined;
+      patchCache((s) => {
+        const rows = (s[key] as { id: string }[]).map((r) => {
+          if (r.id !== id) return r;
+          changed = { ...r, ...patch };
+          return changed;
+        });
+        return { ...s, [key]: rows };
+      });
+      if (changed) enqueue({ kind: key, id, value: changed });
+    },
+    [patchCache, enqueue],
+  );
+
+  const remove: Api["remove"] = useCallback(
+    (key, id) => {
+      patchCache((s) => ({ ...s, [key]: (s[key] as { id: string }[]).filter((r) => r.id !== id) }));
+      enqueue({ kind: key, id, value: null, deleted: true });
+    },
+    [patchCache, enqueue],
+  );
+
+  const replace: Api["replace"] = useCallback(
+    async (key, rows) => {
+      try {
+        await replaceRecordsFn({ data: { kind: key, rows: rows as never } });
+      } catch (e) {
+        toast.error(errorText(e));
+        throw e;
+      } finally {
+        await queryClient.invalidateQueries({ queryKey });
+      }
+    },
+    [queryClient, queryKey],
+  );
+
+  const updateSettings: Api["updateSettings"] = useCallback(
+    (patch) => {
+      let next: TmsSettings | undefined;
+      patchCache((s) => {
+        next = { ...s.settings, ...patch, company: { ...s.settings.company, ...(patch.company ?? {}) } };
+        return { ...s, settings: next };
+      });
+      if (next) enqueue({ kind: "settings", id: "default", value: next });
+    },
+    [patchCache, enqueue],
+  );
+
+  const assignNumber: Api["assignNumber"] = useCallback(
+    async (loadId, kind) => {
+      const { number } = await assignDocNumberFn({ data: { loadId, kind } });
+      patchCache((s) => ({
         ...s,
-        sequencePeriod: period,
-        invoiceNext: kind === "invoice" ? nextSeq : fresh ? 1 : s.invoiceNext,
-        receiptNext: kind === "receipt" ? nextSeq : fresh ? 1 : s.receiptNext,
-      };
-      if (ownerRef.current) void pushSettings(ownerRef.current, settings);
-      return { ...prev, settings };
-    });
-    return issued;
-  }, []);
+        loads: s.loads.map((l) =>
+          l.id === loadId ? { ...l, ...(kind === "invoice" ? { invoiceNumber: number } : { receiptNumber: number }) } : l,
+        ),
+      }));
+      void queryClient.invalidateQueries({ queryKey });
+      return number;
+    },
+    [patchCache, queryClient, queryKey],
+  );
 
-  const resetAll = useCallback(() => {
-    setState(seed());
-    const owner = ownerRef.current;
-    if (owner) {
-      for (const key of KEYS) void deleteKind(owner, key);
-      void pushSettings(owner, seed().settings);
+  const resetAll = useCallback(async () => {
+    pending.current.clear();
+    try {
+      await resetWorkspaceFn();
+    } catch (e) {
+      toast.error(errorText(e));
     }
-  }, []);
+    await queryClient.invalidateQueries({ queryKey });
+  }, [queryClient, queryKey]);
 
-  const value = useMemo(
+  const refreshMember = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey });
+  }, [queryClient, queryKey]);
+
+  const value = useMemo<Api>(
     () => ({
       state,
-      hydrated,
+      hydrated: sessionChecked && (!userId || !query.isPending),
       add,
       update,
       remove,
       replace,
       settings: state.settings,
       updateSettings,
-      issueNumber,
+      assignNumber,
       resetAll,
       member,
-      isOwner: !!canWriteAll,
-      refreshMember: loadCloud,
+      isOwner: member?.role === "owner",
+      refreshMember,
     }),
-    [
-      state,
-      hydrated,
-      add,
-      update,
-      remove,
-      replace,
-      updateSettings,
-      issueNumber,
-      resetAll,
-      member,
-      canWriteAll,
-      loadCloud,
-    ],
+    [state, sessionChecked, userId, query.isPending, add, update, remove, replace, updateSettings, assignNumber, resetAll, member, refreshMember],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

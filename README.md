@@ -2,7 +2,7 @@
 
 Trucking dispatch and settlement console: loads, drivers, trucks, settlements, IFTA, invoices and printable documents.
 
-Stack: TanStack Start (React 19, Vite) · Tailwind CSS · Supabase (Postgres + Auth) · deployed on Vercel.
+Stack: TanStack Start (React 19, Vite) · Tailwind CSS · Prisma 7 on Supabase Postgres · Supabase Auth · deployed on Vercel.
 
 ## Local development
 
@@ -22,7 +22,7 @@ bun run dev            # http://localhost:8080
 
 ## Database
 
-Schema lives in `supabase/migrations`. Apply it to a fresh Supabase project with the Supabase CLI (`supabase db push`) or by running the SQL files in order.
+Prisma 7 (`prisma/schema.prisma`), all tables in the `tms` Postgres schema. Create a migration with `bun run db:migrate`; Vercel production builds apply pending migrations automatically (preview builds never touch the database schema).
 
 ## Deploying
 
