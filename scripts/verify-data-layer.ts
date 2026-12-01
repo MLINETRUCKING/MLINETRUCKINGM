@@ -73,6 +73,11 @@ for (const l of extra) await deleteRecord(owner!, "loads", l.id);
 
 // Driver isolation: link a driver login to E-1 (james) and check what they see.
 const driverUser = "11111111-1111-4111-8111-111111111111";
+await db().user.upsert({
+  where: { id: driverUser },
+  create: { id: driverUser, email: "driver-check@example.invalid", name: "Driver check" },
+  update: {},
+});
 const james = await db().employee.findFirst({ where: { organizationId: owner!.organizationId, ref: "E-1" } });
 await db().member.upsert({
   where: { userId: driverUser },
@@ -141,7 +146,7 @@ check("new client created once for both loads", shippers === 1);
 await deleteRecord(owner!, "loads", "L-9999");
 await deleteRecord(owner!, "loads", "L-9998");
 
-await db().member.delete({ where: { userId: driverUser } });
+await db().user.delete({ where: { id: driverUser } }); // cascades to the membership
 await db().$disconnect();
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll checks passed");
 process.exit(failures ? 1 : 0);

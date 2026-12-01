@@ -38,6 +38,9 @@ function createAuth() {
     database: prismaAdapter(db(), { provider: "postgresql", transaction: true }),
     advanced: {
       database: { generateId: "uuid" },
+      // Vercel sets these from the real client address (clients can't spoof them), so
+      // sign-in limits apply per visitor instead of one shared bucket for everyone.
+      ipAddress: { ipAddressHeaders: ["x-real-ip", "x-forwarded-for"] },
       useSecureCookies: process.env.NODE_ENV === "production",
     },
     emailAndPassword: {
