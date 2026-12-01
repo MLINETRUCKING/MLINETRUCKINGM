@@ -7,7 +7,7 @@ Read `docs/ROADMAP.md` for the plan and current phase. Build phase by phase; don
   - `server/` — server-only code (Prisma repositories, services). Browser code can never import it (enforced at build time by TanStack import protection).
   - `*.functions.ts` (feature root) — `createServerFn` RPC endpoints. Import server modules here and use them **only inside `.handler()`**.
   - `*.middleware.ts` (feature root) — `createMiddleware` definitions; server logic only inside `.server()`.
-  - `schemas.ts` (zod), `components/`, `hooks/`.
+  - `schemas.ts` (zod 4), `components/`, `hooks/`.
   Routes in `src/routes/` stay thin and compose features. Shared UI in `src/components/ui` (shadcn), shared utilities in `src/lib` (`db.server.ts` is the Prisma client).
 - **Rendering:** server-side first. Load data in route `loader`s via server functions; render on the server; hydrate. Use `ssr: false` only when a page truly can't render on the server.
 - **Data access:** only through server functions. Never query the database from the browser.
@@ -26,4 +26,11 @@ Read `docs/ROADMAP.md` for the plan and current phase. Build phase by phase; don
 ## Environment
 - Runtime: `POSTGRES_PRISMA_URL` (pooled; set by Vercel's Supabase integration) or `DATABASE_URL` locally.
 - Migrations: `POSTGRES_URL_NON_POOLING` (Vercel) or `DIRECT_DATABASE_URL` locally.
-- Auth (until Phase 3): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+- Auth (Better Auth): `BETTER_AUTH_SECRET` (required, ≥32 random chars), `BETTER_AUTH_URL` (production: `https://www.mlinetrucking.company`; previews infer it), optional `AUTH_TRUSTED_ORIGINS` (comma-separated extra origins, e.g. for local testing).
+- Bot check (optional): `TURNSTILE_SECRET_KEY` (server) + `VITE_TURNSTILE_SITE_KEY` (browser, needed at build time). Set both or neither.
+
+## Auth
+- Better Auth lives in `src/features/auth/server/auth.ts`, endpoints at `/api/auth/*`, tables `tms.users|sessions|accounts|verifications|rate_limits`.
+- Sessions are HttpOnly cookies, so console routes check the session and load data on the server (`_authenticated/route.tsx`).
+- Self sign-up only works while no owner exists. Owners create driver logins (`features/drivers/accounts.functions.ts`).
+- Passwords carried over from Supabase are bcrypt and verified as-is; new/changed passwords are scrypt.

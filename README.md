@@ -2,7 +2,7 @@
 
 Trucking dispatch and settlement console: loads, drivers, trucks, settlements, IFTA, invoices and printable documents.
 
-Stack: TanStack Start (React 19, Vite) · Tailwind CSS · Prisma 7 on Supabase Postgres · Supabase Auth · deployed on Vercel.
+Stack: TanStack Start (React 19, Vite) · Tailwind CSS · Prisma 7 on Postgres (Supabase-hosted) · Better Auth · deployed on Vercel.
 
 ## Local development
 

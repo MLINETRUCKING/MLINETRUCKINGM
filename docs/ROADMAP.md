@@ -28,7 +28,7 @@ Budget ceiling at peak traffic: **~$30/month** (Vercel Pro $20 + Prisma Postgres
    - All reads/writes move to server functions (no direct browser → database access).
    - No N+1: load relations with `include`/`select` in one query per screen; list pages paginate.
    - Transactions (`prisma.$transaction`) around multi-row writes (e.g. creating a settlement and its deductions, closing a settlement and marking loads).
-3. **Better Auth.**
+3. **Better Auth.** ✅ Built — see "Phase 3 notes".
    - Better Auth tables via Prisma; migrate the 3 existing users, keeping their bcrypt password hashes (custom verify), so nobody resets passwords.
    - Roles: owner / driver (driver sees only own loads) enforced in server functions.
    - Turnstile on sign-in and owner sign-up.
@@ -63,3 +63,13 @@ Per-user, authenticated data is never cached at the CDN.
 - Removed: 3D sign-in backdrop (three.js, ~2 MB), browser-side data cache in localStorage.
 - Known: L-1001 referenced a truck "T-002" that never existed → no truck. Logins reena7975@ and dispatch.mline@ have no business membership (as before).
 - Known: Prisma 7 runs relation queries concurrently inside a transaction; `pg` 8 queues them safely but warns (would break on `pg` 9 — keep `pg` on 8.x until Prisma addresses it).
+
+## Phase 3 notes
+- Supabase Auth replaced by Better Auth (Prisma adapter, tables in `tms`). The 3 existing logins were copied with their bcrypt hashes — same emails, same passwords.
+- HttpOnly cookie sessions (30 days, refreshed daily). Console pages are now **server-rendered with their data** (session checked on the server; React Query state hydrated in the browser).
+- Self sign-up is closed once an owner exists (403). Driver logins are created by the owner in one transaction (user + password + membership); resetting a driver's password signs them out everywhere.
+- Sign-in is rate-limited per visitor (5/min, stored in the database so it holds across serverless instances).
+- Cloudflare Turnstile on sign-in/sign-up: built in, switched on by setting `TURNSTILE_SECRET_KEY` + `VITE_TURNSTILE_SITE_KEY`.
+- Supabase client removed from the app. Supabase remains only as the Postgres host (Phase 4 decides on Prisma Postgres). Its old `auth`/`public` tables are untouched.
+- App moved to zod 4 (Better Auth requires it).
+- No email yet: password reset is done by the owner for drivers. Self-service "forgot password" arrives with Resend (Phase 7).
