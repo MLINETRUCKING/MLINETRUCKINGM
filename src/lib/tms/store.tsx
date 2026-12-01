@@ -6,22 +6,20 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
 
-import { supabase } from "@/integrations/supabase/client";
 import {
   assignDocNumberFn,
   deleteRecordFn,
-  getWorkspace,
   replaceRecordsFn,
   resetWorkspaceFn,
   saveRecordFn,
   saveSettingsFn,
 } from "@/features/workspace/workspace.functions";
 import type { MemberInfo } from "@/features/workspace/server/workspace.service";
+import { workspaceQuery } from "@/features/workspace/workspace.query";
 
 import {
   type Client,
@@ -103,24 +101,10 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something w
  */
 type Pending = { kind: Key | "settings"; id: string; value: unknown; deleted?: boolean };
 
-export function TmsProvider({ children }: { children: ReactNode }) {
+export function TmsProvider({ children, userId }: { children: ReactNode; userId: string | null }) {
   const queryClient = useQueryClient();
-  const [userId, setUserId] = useState<string | null>(null);
-  const [sessionChecked, setSessionChecked] = useState(false);
-
-  useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => {
-      setUserId(data.session?.user.id ?? null);
-      setSessionChecked(true);
-    });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUserId(session?.user.id ?? null);
-      if (!session) queryClient.removeQueries({ queryKey: ["workspace"] });
-    });
-    return () => data.subscription.unsubscribe();
-  }, [queryClient]);
-
-  const queryKey = useMemo(() => ["workspace", userId] as const, [userId]);
+  const base = useMemo(() => workspaceQuery(userId), [userId]);
+  const queryKey = base.queryKey;
 
   // Local edits not yet confirmed by the server; re-applied over every fetch.
   const pending = useRef(new Map<string, Pending>());
@@ -144,10 +128,10 @@ export function TmsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const query = useQuery({
-    queryKey,
-    queryFn: async () => overlay((await getWorkspace()) as Workspace),
+    ...base,
+    // Unsaved local edits stay on screen while a background refresh lands.
+    queryFn: async () => overlay((await base.queryFn!({} as never)) as Workspace),
     enabled: !!userId,
-    staleTime: 10_000,
     refetchOnWindowFocus: true,
     refetchInterval: REFRESH_MS,
     retry: 1,
@@ -169,7 +153,7 @@ export function TmsProvider({ children }: { children: ReactNode }) {
   /** Apply a change to the cached workspace immediately. */
   const patchCache = useCallback(
     (fn: (s: TmsState) => TmsState) => {
-      queryClient.setQueryData<Workspace>(queryKey, (ws) => (ws ? { ...ws, state: fn(ws.state) } : ws));
+      queryClient.setQueryData(queryKey, (ws) => (ws ? { ...ws, state: fn(ws.state as TmsState) } : ws));
     },
     [queryClient, queryKey],
   );
@@ -301,7 +285,7 @@ export function TmsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Api>(
     () => ({
       state,
-      hydrated: sessionChecked && (!userId || !query.isPending),
+      hydrated: !userId || !query.isPending,
       add,
       update,
       remove,
@@ -314,7 +298,7 @@ export function TmsProvider({ children }: { children: ReactNode }) {
       isOwner: member?.role === "owner",
       refreshMember,
     }),
-    [state, sessionChecked, userId, query.isPending, add, update, remove, replace, updateSettings, assignNumber, resetAll, member, refreshMember],
+    [state, userId, query.isPending, add, update, remove, replace, updateSettings, assignNumber, resetAll, member, refreshMember],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

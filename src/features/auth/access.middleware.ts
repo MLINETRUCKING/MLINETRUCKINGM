@@ -1,7 +1,7 @@
 import { createMiddleware } from "@tanstack/react-start";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-
+import { auth } from "./server/auth";
 import { ForbiddenError, resolveAccess } from "./server/membership";
 
 /**
@@ -9,12 +9,25 @@ import { ForbiddenError, resolveAccess } from "./server/membership";
  * the `.server()` bodies (and their database access) only ever run on the server.
  */
 
-/** Signed in (Supabase token) + member of a business. Adds `context.access`. */
+export class UnauthorizedError extends Error {
+  constructor() {
+    super("Your session has ended. Please sign in again.");
+    this.name = "UnauthorizedError";
+  }
+}
+
+/** A valid Better Auth session (cookie). Adds `context.user`. */
+export const requireSession = createMiddleware({ type: "function" }).server(async ({ next }) => {
+  const session = await auth().api.getSession({ headers: getRequestHeaders() });
+  if (!session) throw new UnauthorizedError();
+  return next({ context: { user: { id: session.user.id, email: session.user.email, name: session.user.name } } });
+});
+
+/** Signed in + member of a business. Adds `context.access`. */
 export const requireAccess = createMiddleware({ type: "function" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSession])
   .server(async ({ next, context }) => {
-    const claims = context.claims as { email?: string };
-    const access = await resolveAccess(context.userId, claims.email ?? null);
+    const access = await resolveAccess(context.user.id, context.user.email);
     if (!access) throw new ForbiddenError("Your login isn't linked to a business yet. Ask the owner to add you.");
     return next({ context: { access } });
   });

@@ -1,7 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
 
-import { supabase } from "@/integrations/supabase/client";
+import { authClient, TURNSTILE_SITE_KEY } from "@/features/auth/auth-client";
+import { Turnstile } from "@/features/auth/components/Turnstile";
+import { sessionQuery } from "@/features/auth/session.query";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -19,11 +22,20 @@ export const Route = createFileRoute("/auth")({
       },
     ],
   }),
+  // Already signed in? Go straight to the console (checked on the server).
+  beforeLoad: async ({ context }) => {
+    const user = await context.queryClient.ensureQueryData(sessionQuery()).catch(() => null);
+    if (user) throw redirect({ to: "/" });
+  },
   component: AuthPage,
 });
 
 function AuthPage() {
   const navigate = useNavigate();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [captcha, setCaptcha] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,41 +44,39 @@ function AuthPage() {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/", replace: true });
-    });
-  }, [navigate]);
-
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (TURNSTILE_SITE_KEY && !captcha) {
+      setError("Please wait for the security check to finish.");
+      return;
+    }
     setBusy(true);
     setError("");
     setNote("");
+    const fetchOptions = captcha ? { headers: { "x-captcha-response": captcha } } : undefined;
     try {
-      if (mode === "signup") {
-        const { data, error: err } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: window.location.origin,
-            data: { full_name: name },
-          },
-        });
-        if (err) throw err;
-        if (!data.session) {
-          setNote("Check your email and click the confirmation link, then sign in.");
-          setMode("signin");
-          return;
-        }
-        navigate({ to: "/", replace: true });
-      } else {
-        const { error: err } = await supabase.auth.signInWithPassword({ email, password });
-        if (err) throw err;
-        navigate({ to: "/", replace: true });
+      const result =
+        mode === "signup"
+          ? await authClient.signUp.email({ email, password, name: name.trim() || email.split("@")[0], fetchOptions })
+          : await authClient.signIn.email({ email, password, fetchOptions });
+      if (result.error) {
+        setError(
+          result.error.status === 401 || result.error.code === "INVALID_EMAIL_OR_PASSWORD"
+            ? "Wrong email or password."
+            : result.error.status === 429
+              ? "Too many attempts. Wait a minute and try again."
+              : result.error.message || "Sign in failed. Try again.",
+        );
+        setCaptchaReset((n) => n + 1);
+        return;
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign in failed. Try again.");
+      // New session cookie: forget anything cached for the previous visitor.
+      queryClient.clear();
+      await router.invalidate();
+      navigate({ to: "/", replace: true });
+    } catch {
+      setError("Sign in failed. Check your connection and try again.");
+      setCaptchaReset((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -119,6 +129,10 @@ function AuthPage() {
               autoComplete={mode === "signin" ? "current-password" : "new-password"}
             />
           </label>
+
+          {TURNSTILE_SITE_KEY ? (
+            <Turnstile siteKey={TURNSTILE_SITE_KEY} onToken={setCaptcha} resetKey={captchaReset} />
+          ) : null}
 
           {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
           {note ? <p className="text-[12px] text-muted-foreground">{note}</p> : null}

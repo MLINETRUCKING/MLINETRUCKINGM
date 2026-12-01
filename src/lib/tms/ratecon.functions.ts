@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAccess } from "@/features/auth/access.middleware";
 
 /** Shows or hides the "Read fields from scan" buttons. */
 export const RATECON_SCAN_ENABLED = false;
@@ -18,7 +18,7 @@ export type RateConFields = {
  * number, the rate and the miles. Returns blanks for anything it can't find.
  */
 export const parseRateCon = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAccess])
   .validator((input: { dataUrl: string; mimeType?: string }) => {
     if (!input?.dataUrl?.startsWith("data:")) {
       throw new Error("Attach the rate confirmation first.");

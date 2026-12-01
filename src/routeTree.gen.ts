@@ -26,6 +26,7 @@ import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedSettlementsRouteImport } from './routes/_authenticated/settlements'
 import { Route as AuthenticatedSetupRouteImport } from './routes/_authenticated/setup'
 import { Route as AuthenticatedTrucksRouteImport } from './routes/_authenticated/trucks'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AuthenticatedPrintIftaQuarterRouteImport } from './routes/_authenticated/print/ifta.$quarter'
 import { Route as AuthenticatedPrintInstructionsLoadIdRouteImport } from './routes/_authenticated/print/instructions.$loadId'
 import { Route as AuthenticatedPrintInvoiceLoadIdRouteImport } from './routes/_authenticated/print/invoice.$loadId'
@@ -120,6 +121,11 @@ const AuthenticatedTrucksRoute = AuthenticatedTrucksRouteImport.update({
   path: '/trucks',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedPrintIftaQuarterRoute =
   AuthenticatedPrintIftaQuarterRouteImport.update({
     id: '/print/ifta/$quarter',
@@ -186,6 +192,7 @@ export interface FileRoutesByFullPath {
   '/settlements': typeof AuthenticatedSettlementsRoute
   '/setup': typeof AuthenticatedSetupRoute
   '/trucks': typeof AuthenticatedTrucksRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/print/ifta/$quarter': typeof AuthenticatedPrintIftaQuarterRoute
   '/print/instructions/$loadId': typeof AuthenticatedPrintInstructionsLoadIdRoute
   '/print/invoice/$loadId': typeof AuthenticatedPrintInvoiceLoadIdRoute
@@ -212,6 +219,7 @@ export interface FileRoutesByTo {
   '/setup': typeof AuthenticatedSetupRoute
   '/trucks': typeof AuthenticatedTrucksRoute
   '/': typeof AuthenticatedIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/print/ifta/$quarter': typeof AuthenticatedPrintIftaQuarterRoute
   '/print/instructions/$loadId': typeof AuthenticatedPrintInstructionsLoadIdRoute
   '/print/invoice/$loadId': typeof AuthenticatedPrintInvoiceLoadIdRoute
@@ -240,6 +248,7 @@ export interface FileRoutesById {
   '/_authenticated/setup': typeof AuthenticatedSetupRoute
   '/_authenticated/trucks': typeof AuthenticatedTrucksRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/_authenticated/print/ifta/$quarter': typeof AuthenticatedPrintIftaQuarterRoute
   '/_authenticated/print/instructions/$loadId': typeof AuthenticatedPrintInstructionsLoadIdRoute
   '/_authenticated/print/invoice/$loadId': typeof AuthenticatedPrintInvoiceLoadIdRoute
@@ -268,6 +277,7 @@ export interface FileRouteTypes {
     | '/settlements'
     | '/setup'
     | '/trucks'
+    | '/api/auth/$'
     | '/print/ifta/$quarter'
     | '/print/instructions/$loadId'
     | '/print/invoice/$loadId'
@@ -294,6 +304,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/trucks'
     | '/'
+    | '/api/auth/$'
     | '/print/ifta/$quarter'
     | '/print/instructions/$loadId'
     | '/print/invoice/$loadId'
@@ -321,6 +332,7 @@ export interface FileRouteTypes {
     | '/_authenticated/setup'
     | '/_authenticated/trucks'
     | '/_authenticated/'
+    | '/api/auth/$'
     | '/_authenticated/print/ifta/$quarter'
     | '/_authenticated/print/instructions/$loadId'
     | '/_authenticated/print/invoice/$loadId'
@@ -335,6 +347,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -458,6 +471,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTrucksRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/print/ifta/$quarter': {
       id: '/_authenticated/print/ifta/$quarter'
       path: '/print/ifta/$quarter'
@@ -577,6 +597,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

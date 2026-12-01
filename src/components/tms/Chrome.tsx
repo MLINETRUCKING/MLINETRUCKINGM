@@ -1,8 +1,8 @@
 import { useEffect } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { supabase } from "@/integrations/supabase/client";
+import { authClient } from "@/features/auth/auth-client";
 import { useTms } from "@/lib/tms/store";
 
 const OWNER_NAV = [
@@ -36,17 +36,19 @@ function useNav() {
 function AccountBlock() {
   const { member } = useTms();
   const navigate = useNavigate();
+  const router = useRouter();
   const queryClient = useQueryClient();
 
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
-    await supabase.auth.signOut();
+    await authClient.signOut();
     try {
-      window.localStorage.removeItem("blh-tms-v2");
+      window.localStorage.removeItem("blh-tms-v2"); // data cache from older versions
     } catch {
       /* storage blocked */
     }
+    await router.invalidate();
     navigate({ to: "/auth", replace: true });
   }
 
