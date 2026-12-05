@@ -34,8 +34,8 @@ export const DRIVER_FIELDS: Field[] = [
   { name: "cdlClass", label: "CDL class", kind: "select", options: [["A", "A"], ["B", "B"], ["C", "C"]], group: "License" },
   { name: "cdlExpires", label: "CDL expires", kind: "date", column: true, group: "License" },
   { name: "medicalExpires", label: "Medical card expires", kind: "date", column: true, group: "License" },
-  { name: "payType", label: "Pay method", kind: "select", options: [["PERCENT", "% of load pay"], ["PER_MILE", "Per mile"], ["FLAT", "Flat per load"]], group: "Pay agreement" },
-  { name: "payRate", label: "Rate (%, $/mile or $/load)", kind: "number", required: true, group: "Pay agreement" },
+  { name: "payType", label: "Pay method", kind: "select", options: [["PERCENT", "% of gross to driver"], ["PER_MILE", "Per mile"], ["FLAT", "Flat per load"]], group: "Pay agreement" },
+  { name: "payRate", label: "Rate (% to driver, $/mile or $/load)", kind: "number", required: true, group: "Pay agreement" },
   { name: "payPeriod", label: "Pay period", kind: "select", options: [["WEEKLY", "Weekly"], ["BIWEEKLY", "Every two weeks"]], group: "Pay agreement" },
   { name: "payTrigger", label: "Paid when", kind: "select", options: [["CUSTOMER_PAID", "After the customer pays"], ["DAYS_AFTER_PAPERWORK", "Days after paperwork"]], group: "Pay agreement" },
   { name: "payTriggerDays", label: "Days after paperwork", kind: "number", group: "Pay agreement", when: { field: "payTrigger", is: ["DAYS_AFTER_PAPERWORK"] } },
@@ -74,3 +74,13 @@ export const TRAILER_FIELDS: Field[] = [
 
 export const FIELDS = { driver: DRIVER_FIELDS, truck: TRUCK_FIELDS, trailer: TRAILER_FIELDS } as const;
 export type Entity = keyof typeof FIELDS;
+
+/** Starting values for a new record. Company drivers: 25% weekly. Owner-operators: 90% (10% company cut), every two weeks. */
+export function defaults(entity: Entity, values: Record<string, string> = {}): Record<string, string> {
+  if (entity === "driver") {
+    const oo = values.type === "OWNER_OPERATOR";
+    return { type: "COMPANY", active: "true", payType: "PERCENT", payTrigger: "CUSTOMER_PAID", ...values, payRate: oo ? "90" : "25", payPeriod: oo ? "BIWEEKLY" : "WEEKLY" };
+  }
+  if (entity === "truck") return { ownership: "COMPANY", status: "ACTIVE" };
+  return { type: "DRY_VAN", ownership: "COMPANY", status: "ACTIVE" };
+}

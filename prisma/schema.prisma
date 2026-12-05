@@ -183,6 +183,7 @@ model Driver {
   truckId        String?    @db.Uuid
   truck          Truck?     @relation("AssignedTruck", fields: [truckId], references: [id], onDelete: SetNull)
   ownedTrucks    Truck[]    @relation("TruckOwner")
+  compliance     ComplianceItem[]
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
@@ -207,6 +208,7 @@ model Truck {
   registrationExpires DateTime?  @db.Date
   notes               String?
   drivers             Driver[]   @relation("AssignedTruck")
+  compliance          ComplianceItem[]
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 
@@ -227,9 +229,62 @@ model Trailer {
   annualInspection    DateTime?   @db.Date
   registrationExpires DateTime?   @db.Date
   notes               String?
+  compliance          ComplianceItem[]
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
 
   @@map("trailer")
+  @@schema("app")
+}
+
+// ————— Phase 2: compliance & reminders —————
+
+enum Subject {
+  DRIVER
+  TRUCK
+  TRAILER
+  COMPANY
+
+  @@schema("app")
+}
+
+/// Anything with a due date that isn't already a field on a driver/truck/trailer
+/// (drug tests, Clearinghouse queries, MVR, IFTA, UCR, 2290, insurance …).
+model ComplianceItem {
+  id        String     @id @default(uuid()) @db.Uuid
+  subject   Subject
+  kind      String
+  driverId  String?    @db.Uuid
+  driver    Driver?    @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  truckId   String?    @db.Uuid
+  truck     Truck?     @relation(fields: [truckId], references: [id], onDelete: Cascade)
+  trailerId String?    @db.Uuid
+  trailer   Trailer?   @relation(fields: [trailerId], references: [id], onDelete: Cascade)
+  dueDate   DateTime   @db.Date
+  notes     String?
+  documents Document[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([dueDate])
+  @@map("compliance_item")
+  @@schema("app")
+}
+
+/// Uploaded file. Stored in Postgres (≤5 MB) until Cloudflare R2 is connected.
+model Document {
+  id           String          @id @default(uuid()) @db.Uuid
+  name         String
+  mimeType     String
+  size         Int
+  data         Bytes?
+  storageKey   String?
+  itemId       String?         @db.Uuid
+  item         ComplianceItem? @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  uploadedById String?         @db.Uuid
+  createdAt    DateTime        @default(now())
+
+  @@index([itemId])
+  @@map("document")
   @@schema("app")
 }

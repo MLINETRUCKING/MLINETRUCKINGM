@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { canWrite, type Role } from "@/features/auth/roles";
 
-import { FIELDS, type Entity, type Field } from "../fields";
+import { defaults, FIELDS, type Entity, type Field } from "../fields";
 import { saveRecordFn } from "../fleet.functions";
 import { recordsQuery } from "../fleet.query";
 
@@ -115,9 +115,13 @@ const inputCls = "w-full rounded-[10px] border-0 bg-card px-3 py-2 text-[14px] o
 function RecordForm({ entity, row, trucks, onDone }: { entity: Entity; row: Row | null; trucks: { id: string; unit: string }[]; onDone: () => void }) {
   const qc = useQueryClient();
   const fields = FIELDS[entity];
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(fields.map((f) => [f.name, row?.[f.name] == null ? "" : String(row[f.name])])),
-  );
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const v = Object.fromEntries(fields.map((f) => [f.name, row?.[f.name] == null ? "" : String(row[f.name])]));
+    return row ? v : { ...v, ...defaults(entity) };
+  });
+  // New driver: switching company <-> owner-operator resets the pay defaults.
+  const set = (name: string, value: string) =>
+    setValues((v) => (!row && entity === "driver" && name === "type" ? { ...v, ...defaults(entity, { ...v, type: value }) } : { ...v, [name]: value }));
   const save = useMutation({
     mutationFn: () => saveRecordFn({ data: { entity, id: row?.id, data: values } }),
     onSuccess: async () => {
@@ -150,7 +154,7 @@ function RecordForm({ entity, row, trucks, onDone }: { entity: Entity; row: Row 
                     {f.required ? " *" : ""}
                   </span>
                   {f.kind === "select" || f.kind === "truck" ? (
-                    <select className={inputCls} value={values[f.name]} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}>
+                    <select className={inputCls} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)}>
                       {f.kind === "truck" || !f.required ? <option value="">—</option> : null}
                       {(f.kind === "truck" ? trucks.map((t) => [t.id, t.unit] as const) : f.options!).map(([v, l]) => (
                         <option key={v} value={v}>
@@ -159,7 +163,7 @@ function RecordForm({ entity, row, trucks, onDone }: { entity: Entity; row: Row 
                       ))}
                     </select>
                   ) : f.kind === "textarea" ? (
-                    <textarea rows={3} className={inputCls} value={values[f.name]} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} />
+                    <textarea rows={3} className={inputCls} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} />
                   ) : (
                     <input
                       className={inputCls}
@@ -167,7 +171,7 @@ function RecordForm({ entity, row, trucks, onDone }: { entity: Entity; row: Row 
                       step={f.kind === "number" ? "any" : undefined}
                       required={f.required}
                       value={values[f.name]}
-                      onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
+                      onChange={(e) => set(f.name, e.target.value)}
                     />
                   )}
                 </label>

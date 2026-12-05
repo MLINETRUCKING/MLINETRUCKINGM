@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { Placeholder } from "@/components/layout/Placeholder";
+import { CompliancePage } from "@/features/compliance/components/CompliancePage";
+import { complianceQuery } from "@/features/compliance/compliance.query";
 
 export const Route = createFileRoute("/_app/compliance")({
-  component: () => <Placeholder title="Compliance" phase={2} />,
+  loader: ({ context }) => context.queryClient.ensureQueryData(complianceQuery()),
+  component: () => <CompliancePage role={Route.useRouteContext().user.role} />,
 });
