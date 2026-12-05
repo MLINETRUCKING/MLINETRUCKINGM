@@ -109,14 +109,44 @@ export const LOAD_FIELDS: Field[] = [
   { name: "notes", label: "Notes", kind: "textarea", group: "Notes" },
 ];
 
+export const EXPENSE_CATEGORIES = [
+  ["REPAIR", "Repair"], ["MAINTENANCE", "Maintenance / PM"], ["TIRES", "Tires"], ["TOLLS", "Tolls"], ["INSURANCE", "Insurance"],
+  ["PERMITS", "Permits & registration"], ["ELD", "ELD"], ["PARKING", "Parking"], ["TRUCK_PAYMENT", "Truck payment / lease"],
+  ["DISPATCH", "Dispatch & office"], ["FACTORING", "Factoring fee"], ["OTHER", "Other"],
+] as const;
+
+export const EXPENSE_FIELDS: Field[] = [
+  { name: "date", label: "Date", kind: "date", required: true, column: true, group: "Expense" },
+  { name: "category", label: "Category", kind: "select", options: EXPENSE_CATEGORIES, required: true, column: true, group: "Expense" },
+  { name: "vendor", label: "Vendor", kind: "text", column: true, group: "Expense" },
+  { name: "amount", label: "Amount ($)", kind: "number", required: true, column: true, group: "Expense" },
+  { name: "truckId", label: "Truck", kind: "rel", rel: "truck", column: true, group: "Expense" },
+  { name: "driverId", label: "Driver", kind: "rel", rel: "driver", group: "Expense" },
+  { name: "notes", label: "Notes", kind: "textarea", group: "Notes" },
+];
+
+export const FUEL_FIELDS: Field[] = [
+  { name: "date", label: "Date", kind: "date", required: true, column: true, group: "Fuel" },
+  { name: "truckId", label: "Truck", kind: "rel", rel: "truck", column: true, group: "Fuel" },
+  { name: "driverId", label: "Driver", kind: "rel", rel: "driver", group: "Fuel" },
+  { name: "location", label: "Station", kind: "text", column: true, group: "Fuel" },
+  { name: "state", label: "State (for IFTA)", kind: "text", column: true, group: "Fuel" },
+  { name: "gallons", label: "Gallons", kind: "number", required: true, column: true, group: "Fuel" },
+  { name: "amount", label: "Total ($)", kind: "number", required: true, column: true, group: "Fuel" },
+  { name: "odometer", label: "Odometer", kind: "number", group: "Fuel" },
+  { name: "reefer", label: "Reefer fuel", kind: "select", options: [["false", "Truck"], ["true", "Reefer"]], group: "Fuel" },
+  { name: "notes", label: "Notes", kind: "textarea", group: "Notes" },
+];
+
 /** Extra read-only columns worked out on the server. */
 export const COMPUTED: Partial<Record<Entity, readonly (readonly [string, string])[]>> = {
   load: [["ratePerMile", "$/mile"], ["deadheadPct", "Deadhead %"]],
+  fuel: [["pricePerGallon", "$/gal"], ["mpg", "MPG"]],
 };
 
-export const FIELDS = { driver: DRIVER_FIELDS, truck: TRUCK_FIELDS, trailer: TRAILER_FIELDS, broker: BROKER_FIELDS, load: LOAD_FIELDS } as const;
-export type Entity = "driver" | "truck" | "trailer" | "broker" | "load";
-export const ENTITIES = ["driver", "truck", "trailer", "broker", "load"] as const;
+export const FIELDS = { driver: DRIVER_FIELDS, truck: TRUCK_FIELDS, trailer: TRAILER_FIELDS, broker: BROKER_FIELDS, load: LOAD_FIELDS, expense: EXPENSE_FIELDS, fuel: FUEL_FIELDS } as const;
+export type Entity = "driver" | "truck" | "trailer" | "broker" | "load" | "expense" | "fuel";
+export const ENTITIES = ["driver", "truck", "trailer", "broker", "load", "expense", "fuel"] as const;
 
 /** Starting values for a new record. Company drivers: 25% weekly. Owner-operators: 90% (10% company cut), every two weeks. */
 export function defaults(entity: Entity, values: Record<string, string> = {}): Record<string, string> {
@@ -127,5 +157,8 @@ export function defaults(entity: Entity, values: Record<string, string> = {}): R
   if (entity === "truck") return { ownership: "COMPANY", status: "ACTIVE" };
   if (entity === "trailer") return { type: "DRY_VAN", ownership: "COMPANY", status: "ACTIVE" };
   if (entity === "broker") return { doNotUse: "false" };
-  return { status: "BOOKED", pickupDate: new Date().toISOString().slice(0, 10) };
+  const today = new Date().toISOString().slice(0, 10);
+  if (entity === "expense") return { date: today, category: "REPAIR" };
+  if (entity === "fuel") return { date: today, reefer: "false" };
+  return { status: "BOOKED", pickupDate: today };
 }

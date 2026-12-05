@@ -7,7 +7,7 @@
 | 2. Compliance & reminders | Expiring items for drivers, trucks, trailers and company filings; uploads (R2); dashboard alerts; not-cleared-to-drive list |
 | 3. Loads ✅ | Customer/broker, lanes, loaded and empty miles, detention and extras, rate-con upload, broker records |
 | 4. Settlements ✅ | Pay calculation per driver, itemized deductions, escrow, approval and locking, PDF statements |
-| 5. Money | Expenses and fuel, invoices and overdue tracking, cost per mile, P&L, IFTA miles |
+| 5. Money ✅ | Expenses and fuel, invoices and overdue tracking, cost per mile, P&L, IFTA miles |
 | 6. Dashboard & go-live | Full dashboard, reports, switch the domain over |
 
 ## Decisions

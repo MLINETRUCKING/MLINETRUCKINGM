@@ -20,6 +20,8 @@ const TITLES: Record<Entity, [string, string]> = {
   trailer: ["Trailers", "trailer"],
   broker: ["Brokers", "broker"],
   load: ["Loads", "load"],
+  expense: ["Expenses", "expense"],
+  fuel: ["Fuel", "fuel purchase"],
 };
 
 type Options = Record<string, { id: string; label: string }[]>;
@@ -101,7 +103,10 @@ export function RecordsPage({ entity, role, tabs }: { entity: Entity; role: Role
                     </td>
                   ))}
                   {extra.map(([k]) => (
-                    <td key={k} className="px-4 py-3 tabular-nums text-muted-foreground">
+                    <td
+                      key={k}
+                      className={`px-4 py-3 tabular-nums ${k === "mpg" && r[k] != null && (Number(r[k]) < 6.5 || Number(r[k]) > 7.5) ? "text-destructive" : "text-muted-foreground"}`}
+                    >
                       {r[k] == null ? "—" : String(r[k])}
                     </td>
                   ))}
