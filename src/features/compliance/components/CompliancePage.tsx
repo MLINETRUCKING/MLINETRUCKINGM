@@ -73,7 +73,7 @@ export function CompliancePage({ role }: { role: Role }) {
               {data.notCleared.map((d) => (
                 <li key={d.id} className="rounded-[10px] bg-accent px-3 py-2 text-[13px]">
                   <span className="font-medium">{d.name}</span>
-                  <span className="text-muted-foreground"> · {d.reasons.join(", ")} expired</span>
+                  <span className="text-muted-foreground"> · {d.reasons.map((r) => (r.startsWith("Onboarding") ? r : `${r} expired`)).join(", ")}</span>
                 </li>
               ))}
             </ul>

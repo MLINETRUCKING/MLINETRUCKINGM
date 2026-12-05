@@ -29,7 +29,7 @@ export async function entries(user: { id: string; role: Role }) {
   const own = user.role === "DRIVER";
   const driverWhere = own ? { userId: user.id } : { active: true };
   const [drivers, trucks, trailers, items] = await Promise.all([
-    db().driver.findMany({ where: driverWhere, select: { id: true, name: true, cdlExpires: true, medicalExpires: true } }),
+    db().driver.findMany({ where: driverWhere, select: { id: true, name: true, stage: true, cdlExpires: true, medicalExpires: true } }),
     own ? [] : db().truck.findMany({ where: { status: { not: "INACTIVE" } }, select: { id: true, unit: true, annualInspection: true, registrationExpires: true } }),
     own ? [] : db().trailer.findMany({ where: { status: { not: "INACTIVE" } }, select: { id: true, unit: true, annualInspection: true, registrationExpires: true } }),
     db().complianceItem.findMany({
@@ -85,6 +85,13 @@ export async function entries(user: { id: string; role: Role }) {
     const b = blocked.get(e.subjectId) ?? { id: e.subjectId, name: e.subjectName, reasons: [] };
     b.reasons.push(e.label);
     blocked.set(e.subjectId, b);
+  }
+  // Drivers still being onboarded are not cleared until the checklist is finished.
+  for (const d of drivers) {
+    if (d.stage !== "ONBOARDING" && d.stage !== "APPLICANT") continue;
+    const b = blocked.get(d.id) ?? { id: d.id, name: d.name, reasons: [] };
+    b.reasons.push("Onboarding not finished");
+    blocked.set(d.id, b);
   }
   return { entries: out, notCleared: [...blocked.values()] };
 }

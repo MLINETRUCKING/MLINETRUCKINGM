@@ -62,7 +62,7 @@ function DriverPage() {
             <span className="rounded-full bg-primary px-3 py-1 text-[12px] text-primary-foreground">{STAGE_LABEL[d.stage]}</span>
             {writer ? (
               <div className="flex flex-wrap justify-end gap-2">
-                {!d.phases.some((p) => p.phase === "ONBOARD") && d.stage !== "TERMINATED" ? (
+                {!d.phases.some((p) => p.phase === "ONBOARD") && (d.stage === "ACTIVE" || d.stage === "APPLICANT") ? (
                   <Button variant="ghost" className="rounded-[10px] bg-accent" onClick={() => start.mutate({ phase: "ONBOARD" })}>
                     Start onboarding checklist
                   </Button>
