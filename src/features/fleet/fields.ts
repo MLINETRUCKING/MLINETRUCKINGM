@@ -21,7 +21,7 @@ export interface Field {
 }
 
 const STATUS = [["ACTIVE", "Active"], ["OUT_OF_SERVICE", "Out of service"], ["INACTIVE", "Inactive"]] as const;
-const OWNERSHIP = [["COMPANY", "Company"], ["OWNER_OPERATOR", "Owner-operator"], ["LEASED", "Leased"]] as const;
+const OWNERSHIP = [["COMPANY", "Company"], ["OWNER_OPERATOR", "Owner-operator"], ["LEASED", "Rented / leased"]] as const;
 
 export const DRIVER_FIELDS: Field[] = [
   { name: "name", label: "Full name", kind: "text", required: true, column: true, group: "Profile" },
@@ -72,6 +72,10 @@ export const TRAILER_FIELDS: Field[] = [
   { name: "status", label: "Status", kind: "select", options: STATUS, column: true, group: "Trailer" },
   { name: "annualInspection", label: "Next inspection due (O/O every 4 months)", kind: "date", column: true, group: "Compliance" },
   { name: "registrationExpires", label: "Registration expires", kind: "date", group: "Compliance" },
+  { name: "insuranceExpires", label: "Trailer insurance expires", kind: "date", column: true, group: "Compliance" },
+  { name: "rentedFrom", label: "Rented from", kind: "text", group: "Rental", when: { field: "ownership", is: ["LEASED"] } },
+  { name: "rentMonthly", label: "Rent per month ($)", kind: "number", group: "Rental", when: { field: "ownership", is: ["LEASED"] } },
+  { name: "rentalEnds", label: "Rental ends", kind: "date", group: "Rental", when: { field: "ownership", is: ["LEASED"] } },
   { name: "notes", label: "Notes", kind: "textarea", group: "Notes" },
 ];
 
@@ -112,7 +116,7 @@ export const LOAD_FIELDS: Field[] = [
 export const EXPENSE_CATEGORIES = [
   ["REPAIR", "Repair"], ["MAINTENANCE", "Maintenance / PM"], ["TIRES", "Tires"], ["TOLLS", "Tolls"], ["INSURANCE", "Insurance"],
   ["PERMITS", "Permits & registration"], ["ELD", "ELD"], ["PARKING", "Parking"], ["TRUCK_PAYMENT", "Truck payment / lease"],
-  ["DISPATCH", "Dispatch & office"], ["FACTORING", "Factoring fee"], ["OTHER", "Other"],
+  ["TRAILER_RENT", "Trailer rent"], ["DISPATCH", "Dispatch & office"], ["FACTORING", "Factoring fee"], ["OTHER", "Other"],
 ] as const;
 
 export const EXPENSE_FIELDS: Field[] = [

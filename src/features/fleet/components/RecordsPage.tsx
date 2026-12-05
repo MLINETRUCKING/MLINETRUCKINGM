@@ -31,7 +31,7 @@ const TITLES: Record<Entity, [string, string]> = {
 type Options = Record<string, { id: string; label: string }[]>;
 
 /** Only expiry dates get the due-soon / overdue colouring. */
-const EXPIRY = new Set(["cdlExpires", "medicalExpires", "annualInspection", "registrationExpires"]);
+const EXPIRY = new Set(["cdlExpires", "medicalExpires", "annualInspection", "registrationExpires", "insuranceExpires", "rentalEnds"]);
 
 /** Days until a date (negative = past). */
 function daysUntil(v: unknown) {

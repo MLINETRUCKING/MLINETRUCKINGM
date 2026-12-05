@@ -39,6 +39,8 @@ export const FIELD_KINDS: Record<string, string> = {
   medicalExpires: "Medical card",
   annualInspection: "Inspection",
   registrationExpires: "Registration",
+  insuranceExpires: "Trailer insurance",
+  rentalEnds: "Trailer rental ends",
 };
 
 export function kindLabel(subject: Subject, kind: string) {

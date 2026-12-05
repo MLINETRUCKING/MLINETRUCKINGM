@@ -31,7 +31,10 @@ export async function entries(user: { id: string; role: Role }) {
   const [drivers, trucks, trailers, items] = await Promise.all([
     db().driver.findMany({ where: driverWhere, select: { id: true, name: true, stage: true, cdlExpires: true, medicalExpires: true } }),
     own ? [] : db().truck.findMany({ where: { status: { not: "INACTIVE" } }, select: { id: true, unit: true, annualInspection: true, registrationExpires: true } }),
-    own ? [] : db().trailer.findMany({ where: { status: { not: "INACTIVE" } }, select: { id: true, unit: true, annualInspection: true, registrationExpires: true } }),
+    own ? [] : db().trailer.findMany({
+          where: { status: { not: "INACTIVE" } },
+          select: { id: true, unit: true, annualInspection: true, registrationExpires: true, insuranceExpires: true, rentalEnds: true },
+        }),
     db().complianceItem.findMany({
       where: own ? { driver: { userId: user.id } } : {},
       include: {
@@ -59,6 +62,8 @@ export async function entries(user: { id: string; role: Role }) {
   for (const t of trailers) {
     field("TRAILER", t.id, `Trailer ${t.unit}`, "annualInspection", t.annualInspection);
     field("TRAILER", t.id, `Trailer ${t.unit}`, "registrationExpires", t.registrationExpires);
+    field("TRAILER", t.id, `Trailer ${t.unit}`, "insuranceExpires", t.insuranceExpires);
+    field("TRAILER", t.id, `Trailer ${t.unit}`, "rentalEnds", t.rentalEnds);
   }
   for (const i of items) {
     const subject = i.subject as Subject;
@@ -126,7 +131,7 @@ export async function renewField(subject: Subject, id: string, kind: string, due
   const d = new Date(`${dueDate}T00:00:00Z`);
   if (subject === "DRIVER" && (kind === "cdlExpires" || kind === "medicalExpires")) await db().driver.update({ where: { id }, data: { [kind]: d } });
   else if (subject === "TRUCK" && (kind === "annualInspection" || kind === "registrationExpires")) await db().truck.update({ where: { id }, data: { [kind]: d } });
-  else if (subject === "TRAILER" && (kind === "annualInspection" || kind === "registrationExpires")) await db().trailer.update({ where: { id }, data: { [kind]: d } });
+  else if (subject === "TRAILER" && ["annualInspection", "registrationExpires", "insuranceExpires", "rentalEnds"].includes(kind)) await db().trailer.update({ where: { id }, data: { [kind]: d } });
   else throw new Error("That date can't be renewed here.");
 }
 

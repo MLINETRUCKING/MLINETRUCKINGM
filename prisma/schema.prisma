@@ -232,6 +232,11 @@ model Trailer {
   id                  String      @id @default(uuid()) @db.Uuid
   unit                String      @unique
   type                TrailerType @default(DRY_VAN)
+  /// Rented trailers: who from, monthly rent and when the rental ends.
+  rentedFrom          String?
+  rentMonthly         Decimal?    @db.Decimal(10, 2)
+  rentalEnds          DateTime?   @db.Date
+  insuranceExpires    DateTime?   @db.Date
   year                Int?
   vin                 String?
   plate               String?
