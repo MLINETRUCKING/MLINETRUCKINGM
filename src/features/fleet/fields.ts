@@ -1,0 +1,76 @@
+/**
+ * One field list per record type drives the zod schema, the form and the table,
+ * so adding a field means editing one line.
+ */
+export type FieldKind = "text" | "date" | "number" | "select" | "textarea" | "truck";
+export interface Field {
+  name: string;
+  label: string;
+  kind: FieldKind;
+  required?: boolean;
+  options?: readonly (readonly [string, string])[];
+  /** Shown in the list table. */
+  column?: boolean;
+  /** Form section heading. */
+  group: string;
+  /** Only show when another field has one of these values. */
+  when?: { field: string; is: readonly string[] };
+}
+
+const STATUS = [["ACTIVE", "Active"], ["OUT_OF_SERVICE", "Out of service"], ["INACTIVE", "Inactive"]] as const;
+const OWNERSHIP = [["COMPANY", "Company"], ["OWNER_OPERATOR", "Owner-operator"], ["LEASED", "Leased"]] as const;
+
+export const DRIVER_FIELDS: Field[] = [
+  { name: "name", label: "Full name", kind: "text", required: true, column: true, group: "Profile" },
+  { name: "type", label: "Type", kind: "select", options: [["COMPANY", "Company driver"], ["OWNER_OPERATOR", "Owner-operator"]], column: true, group: "Profile" },
+  { name: "active", label: "Status", kind: "select", options: [["true", "Active"], ["false", "Inactive"]], column: true, group: "Profile" },
+  { name: "phone", label: "Phone", kind: "text", column: true, group: "Profile" },
+  { name: "email", label: "Email", kind: "text", group: "Profile" },
+  { name: "address", label: "Address", kind: "text", group: "Profile" },
+  { name: "hiredOn", label: "Hired on", kind: "date", group: "Profile" },
+  { name: "truckId", label: "Assigned truck", kind: "truck", column: true, group: "Profile" },
+  { name: "cdlNumber", label: "CDL number", kind: "text", group: "License" },
+  { name: "cdlState", label: "CDL state", kind: "text", group: "License" },
+  { name: "cdlClass", label: "CDL class", kind: "select", options: [["A", "A"], ["B", "B"], ["C", "C"]], group: "License" },
+  { name: "cdlExpires", label: "CDL expires", kind: "date", column: true, group: "License" },
+  { name: "medicalExpires", label: "Medical card expires", kind: "date", column: true, group: "License" },
+  { name: "payType", label: "Pay method", kind: "select", options: [["PERCENT", "% of load pay"], ["PER_MILE", "Per mile"], ["FLAT", "Flat per load"]], group: "Pay agreement" },
+  { name: "payRate", label: "Rate (%, $/mile or $/load)", kind: "number", required: true, group: "Pay agreement" },
+  { name: "payPeriod", label: "Pay period", kind: "select", options: [["WEEKLY", "Weekly"], ["BIWEEKLY", "Every two weeks"]], group: "Pay agreement" },
+  { name: "payTrigger", label: "Paid when", kind: "select", options: [["CUSTOMER_PAID", "After the customer pays"], ["DAYS_AFTER_PAPERWORK", "Days after paperwork"]], group: "Pay agreement" },
+  { name: "payTriggerDays", label: "Days after paperwork", kind: "number", group: "Pay agreement", when: { field: "payTrigger", is: ["DAYS_AFTER_PAPERWORK"] } },
+  { name: "escrowTarget", label: "Escrow target ($)", kind: "number", group: "Pay agreement", when: { field: "type", is: ["OWNER_OPERATOR"] } },
+  { name: "notes", label: "Notes", kind: "textarea", group: "Notes" },
+];
+
+export const TRUCK_FIELDS: Field[] = [
+  { name: "unit", label: "Unit #", kind: "text", required: true, column: true, group: "Truck" },
+  { name: "make", label: "Make", kind: "text", column: true, group: "Truck" },
+  { name: "model", label: "Model", kind: "text", group: "Truck" },
+  { name: "year", label: "Year", kind: "number", column: true, group: "Truck" },
+  { name: "vin", label: "VIN", kind: "text", group: "Truck" },
+  { name: "plate", label: "Plate", kind: "text", column: true, group: "Truck" },
+  { name: "plateState", label: "Plate state", kind: "text", group: "Truck" },
+  { name: "ownership", label: "Ownership", kind: "select", options: OWNERSHIP, column: true, group: "Truck" },
+  { name: "status", label: "Status", kind: "select", options: STATUS, column: true, group: "Truck" },
+  { name: "annualInspection", label: "Annual DOT inspection due", kind: "date", column: true, group: "Compliance" },
+  { name: "registrationExpires", label: "Registration / cab card expires", kind: "date", group: "Compliance" },
+  { name: "notes", label: "Notes", kind: "textarea", group: "Notes" },
+];
+
+export const TRAILER_FIELDS: Field[] = [
+  { name: "unit", label: "Unit #", kind: "text", required: true, column: true, group: "Trailer" },
+  { name: "type", label: "Type", kind: "select", options: [["DRY_VAN", "Dry van"], ["REEFER", "Reefer"], ["FLATBED", "Flatbed"], ["STEP_DECK", "Step deck"], ["OTHER", "Other"]], column: true, group: "Trailer" },
+  { name: "year", label: "Year", kind: "number", column: true, group: "Trailer" },
+  { name: "vin", label: "VIN", kind: "text", group: "Trailer" },
+  { name: "plate", label: "Plate", kind: "text", column: true, group: "Trailer" },
+  { name: "plateState", label: "Plate state", kind: "text", group: "Trailer" },
+  { name: "ownership", label: "Ownership", kind: "select", options: OWNERSHIP, group: "Trailer" },
+  { name: "status", label: "Status", kind: "select", options: STATUS, column: true, group: "Trailer" },
+  { name: "annualInspection", label: "Annual DOT inspection due", kind: "date", column: true, group: "Compliance" },
+  { name: "registrationExpires", label: "Registration expires", kind: "date", group: "Compliance" },
+  { name: "notes", label: "Notes", kind: "textarea", group: "Notes" },
+];
+
+export const FIELDS = { driver: DRIVER_FIELDS, truck: TRUCK_FIELDS, trailer: TRAILER_FIELDS } as const;
+export type Entity = keyof typeof FIELDS;

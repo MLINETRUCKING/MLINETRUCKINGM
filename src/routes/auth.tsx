@@ -41,7 +41,7 @@ function SignIn() {
 
   return (
     <main className="grid min-h-screen place-items-center bg-background p-6">
-      <div className="w-full max-w-sm rounded-[20px] border border-border bg-card p-8">
+      <div className="w-full max-w-sm rounded-[16px] bg-card p-8 glow">
         <p className="label">M-Line Link Operation</p>
         <h1 className="display mt-2 text-[44px] leading-none">{mode === "in" ? "Sign in" : "Create owner"}</h1>
         <form onSubmit={submit} className="mt-8 space-y-4">
@@ -60,7 +60,7 @@ function SignIn() {
             <Input id="password" name="password" type="password" required minLength={8} autoComplete={mode === "in" ? "current-password" : "new-password"} />
           </div>
           {error ? <p className="text-[13px] text-destructive">{error}</p> : null}
-          <Button type="submit" className="w-full rounded-full" disabled={busy}>
+          <Button type="submit" className="w-full rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80" disabled={busy}>
             {busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create owner account"}
           </Button>
         </form>

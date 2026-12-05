@@ -1,63 +1,92 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  LayoutGrid,
+  LogOut,
+  Moon,
+  Package,
+  PieChart,
+  Receipt,
+  Settings,
+  ShieldCheck,
+  Sun,
+  Truck,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { authClient } from "@/features/auth/auth-client";
 import { canSee, ROLE_LABEL, SECTIONS } from "@/features/auth/roles";
 import type { SessionUser } from "@/features/auth/session.functions";
 
-const linkBase =
-  "block rounded-full px-4 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
+const ICONS: Record<string, LucideIcon> = {
+  "/": LayoutGrid,
+  "/drivers": Users,
+  "/fleet": Truck,
+  "/compliance": ShieldCheck,
+  "/loads": Package,
+  "/settlements": Receipt,
+  "/money": Wallet,
+  "/reports": PieChart,
+  "/settings": Settings,
+};
 
+/** Convox-style shell: icon rail on the left, section tabs centered on top, no borders. */
 export function AppShell({ user, children }: { user: SessionUser; children: ReactNode }) {
   const nav = SECTIONS.filter((s) => canSee(user.role, s));
   return (
-    <div className="min-h-screen lg:pl-[248px]">
-      <aside className="fixed inset-y-3 left-3 z-30 hidden w-[224px] flex-col rounded-[20px] border border-border bg-card py-5 lg:flex">
-        <Link to="/" className="px-5 pb-5">
-          <span className="block text-[18px] font-light tracking-tight">M-Line</span>
-          <span className="label">Link Operation</span>
+    <div className="min-h-screen bg-background">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[76px] flex-col items-center py-6 lg:flex">
+        <Link to="/" aria-label="Home" className="mb-8 grid size-10 place-items-center rounded-[12px] bg-primary text-[18px] font-semibold text-primary-foreground">
+          M
         </Link>
-        <nav className="flex-1 overflow-y-auto px-2.5">
-          <ul className="space-y-0.5">
-            {nav.map((s) => (
-              <li key={s.to}>
-                <Link
-                  to={s.to}
-                  activeOptions={{ exact: s.to === "/" }}
-                  activeProps={{ className: "bg-primary !text-primary-foreground font-medium hover:bg-primary" }}
-                  className={linkBase}
-                >
-                  {s.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <nav className="flex flex-1 flex-col gap-2">
+          {nav.map((s) => {
+            const Icon = ICONS[s.to];
+            return (
+              <Link
+                key={s.to}
+                to={s.to}
+                title={s.label}
+                aria-label={s.label}
+                activeOptions={{ exact: s.to === "/" }}
+                activeProps={{ className: "!bg-secondary !text-foreground" }}
+                className="grid size-10 place-items-center rounded-[12px] bg-card text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <Icon className="size-[18px]" strokeWidth={1.5} />
+              </Link>
+            );
+          })}
         </nav>
         <Account user={user} />
       </aside>
 
-      <header className="border-b border-border bg-card px-4 py-3 lg:hidden">
-        <div className="flex items-center justify-between">
-          <span className="text-[16px] font-light">M-Line</span>
-          <Account user={user} compact />
-        </div>
-        <nav className="mt-3 flex gap-1 overflow-x-auto">
-          {nav.map((s) => (
-            <Link
-              key={s.to}
-              to={s.to}
-              activeOptions={{ exact: s.to === "/" }}
-              activeProps={{ className: "bg-primary !text-primary-foreground" }}
-              className="shrink-0 rounded-full px-3 py-1.5 text-[12px] text-muted-foreground"
-            >
-              {s.label}
-            </Link>
-          ))}
-        </nav>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-4 py-8 lg:px-8">{children}</main>
+      <div className="lg:pl-[76px]">
+        <header className="flex items-center gap-3 px-4 pt-5 lg:px-6">
+          <Link to="/" className="grid size-9 place-items-center rounded-[10px] bg-primary font-semibold text-primary-foreground lg:hidden">
+            M
+          </Link>
+          <nav className="mx-auto flex max-w-full gap-1.5 overflow-x-auto">
+            {nav.map((s) => (
+              <Link
+                key={s.to}
+                to={s.to}
+                activeOptions={{ exact: s.to === "/" }}
+                activeProps={{ className: "!bg-secondary !text-foreground" }}
+                className="shrink-0 rounded-[10px] bg-card px-4 py-2 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {s.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="lg:hidden">
+            <Account user={user} compact />
+          </div>
+        </header>
+        <main className="px-4 py-8 lg:px-6">{children}</main>
+      </div>
     </div>
   );
 }
@@ -70,20 +99,16 @@ function Account({ user, compact }: { user: SessionUser; compact?: boolean }) {
     qc.removeQueries({ queryKey: ["session"] });
     await router.navigate({ to: "/auth" });
   }
+  const initials = (user.name || user.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
   return (
-    <div className={compact ? "flex items-center gap-2" : "mt-3 space-y-2 border-t border-border px-5 pt-4"}>
-      {compact ? null : (
-        <div className="text-[11px]">
-          <p className="truncate text-foreground">{user.name || user.email}</p>
-          <p className="label mt-0.5">{ROLE_LABEL[user.role]}</p>
-        </div>
-      )}
-      <div className="flex flex-wrap gap-1.5">
-        <ThemeToggle />
-        <button type="button" onClick={signOut} className="rounded-full border border-input px-3 py-1 text-[11px] hover:bg-muted">
-          Sign out
-        </button>
-      </div>
+    <div className={compact ? "flex items-center gap-2" : "flex flex-col items-center gap-2"}>
+      <ThemeToggle />
+      <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out" className="grid size-10 place-items-center rounded-[12px] bg-card text-muted-foreground hover:text-foreground">
+        <LogOut className="size-[18px]" strokeWidth={1.5} />
+      </button>
+      <span title={`${user.name || user.email} · ${ROLE_LABEL[user.role]}`} className="grid size-10 place-items-center rounded-[12px] bg-primary text-[13px] font-medium text-primary-foreground">
+        {initials}
+      </span>
     </div>
   );
 }
@@ -102,9 +127,11 @@ export function ThemeToggle() {
         } catch {}
         setDark(next);
       }}
-      className="rounded-full border border-input px-3 py-1 text-[11px] hover:bg-muted"
+      title={dark ? "Light mode" : "Dark mode"}
+      aria-label={dark ? "Light mode" : "Dark mode"}
+      className="grid size-10 place-items-center rounded-[12px] bg-card text-muted-foreground hover:text-foreground"
     >
-      {dark ? "Light" : "Dark"}
+      {dark ? <Sun className="size-[18px]" strokeWidth={1.5} /> : <Moon className="size-[18px]" strokeWidth={1.5} />}
     </button>
   );
 }
@@ -113,7 +140,7 @@ export function PageTitle({ title, note, action }: { title: string; note?: strin
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="display text-[44px] leading-none">{title}</h1>
+        <h1 className="display text-[40px] leading-none">{title}</h1>
         {note ? <p className="mt-3 text-[13px] text-muted-foreground">{note}</p> : null}
       </div>
       {action}
