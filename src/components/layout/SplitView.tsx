@@ -49,23 +49,20 @@ export function SplitView({
   );
   return (
     <>
-      <div className="hidden lg:block">
+      {/* Desktop: both panels fill the screen height and scroll on their own. */}
+      <div className="hidden h-[calc(100vh-11rem)] min-h-[420px] lg:block">
         {right === null ? (
-          left
+          <div className="h-full overflow-y-auto rounded-[16px]">{left}</div>
         ) : (
-          <PanelGroup
-            direction="horizontal"
-            autoSaveId={`split:${id}`}
-            className="!overflow-visible"
-          >
-            <Panel defaultSize={62} minSize={30} className="!overflow-visible">
-              {left}
+          <PanelGroup direction="horizontal" autoSaveId={`split:${id}`} className="h-full">
+            <Panel defaultSize={62} minSize={30}>
+              <div className="h-full overflow-y-auto rounded-[16px]">{left}</div>
             </Panel>
             <PanelResizeHandle className="group mx-1.5 flex w-3 items-center justify-center rounded-full hover:bg-secondary data-[resize-handle-state=drag]:bg-secondary">
               <GripVertical className="size-4 text-faint group-hover:text-foreground" />
             </PanelResizeHandle>
             <Panel defaultSize={38} minSize={25}>
-              <div className="sticky top-4 h-[calc(100vh-7rem)]">{detail}</div>
+              {detail}
             </Panel>
           </PanelGroup>
         )}

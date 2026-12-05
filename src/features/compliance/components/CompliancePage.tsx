@@ -149,7 +149,7 @@ export function CompliancePage({ role }: { role: Role }) {
         left={
           <div className="overflow-x-auto rounded-[16px] bg-card p-2">
             <table className="w-full text-[13px]">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-card">
                 <tr>
                   {["Who", "What", "Due", "", "Documents"].map((h, i) => (
                     <th
