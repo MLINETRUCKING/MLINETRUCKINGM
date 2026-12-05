@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -124,7 +124,7 @@ function Brand() {
 }
 
 const linkBase =
-  "block rounded-sm px-3 py-2 text-[13px] border-l-2 border-transparent text-muted-foreground hover:bg-accent hover:text-foreground";
+  "block rounded-full px-4 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
 
 export function SiteHeader() {
   const { settings } = useTms();
@@ -140,7 +140,7 @@ export function SiteHeader() {
       {/* desktop sidebar */}
       <aside
         aria-label="Console"
-        className="no-print fixed inset-y-0 left-0 z-30 hidden w-[220px] flex-col border-r border-border bg-card px-0 py-[18px] lg:flex"
+        className="no-print fixed inset-y-3 left-3 z-30 hidden w-[224px] flex-col rounded-[20px] border border-border bg-card px-0 py-[18px] shadow-[0_1px_2px_rgba(0,0,0,0.04)] lg:flex"
       >
         <div className="mb-3.5 border-b border-border px-[18px] pb-5">
           <Brand />
@@ -155,7 +155,7 @@ export function SiteHeader() {
                   activeOptions={{ exact: item.to === "/" }}
                   activeProps={{
                     className:
-                      "bg-accent text-foreground font-medium !border-primary",
+                      "bg-primary !text-primary-foreground font-medium hover:bg-primary",
                   }}
                   className={linkBase}
                 >
@@ -167,6 +167,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="mt-3 space-y-2 border-t border-border px-[18px] pt-3 text-[11px] text-faint">
+          <ThemeToggle />
           <AccountBlock />
           {BUSINESS.dot ? (
             <span className="num block text-muted-foreground">{BUSINESS.dot}</span>
@@ -246,10 +247,31 @@ export function PageHeading({
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="display text-[24px] leading-none">{title}</h1>
+        <h1 className="display text-[40px] leading-none">{title}</h1>
         {note ? <p className="mt-2 text-[13px] text-muted-foreground">{note}</p> : null}
       </div>
       {action}
     </div>
+  );
+}
+
+export function ThemeToggle() {
+  const [dark, setDark] = useState(false);
+  useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const next = !dark;
+        document.documentElement.classList.toggle("dark", next);
+        try {
+          localStorage.setItem("theme", next ? "dark" : "light");
+        } catch {}
+        setDark(next);
+      }}
+      className="rounded-full border border-input px-3 py-1 text-[11px] text-foreground hover:bg-muted"
+    >
+      {dark ? "Light mode" : "Dark mode"}
+    </button>
   );
 }

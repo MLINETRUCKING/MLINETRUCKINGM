@@ -5,14 +5,14 @@
 
 /*
  * M-LINE LINK OPERATION — internal dispatch console.
- * Clean light back-office UI: white surfaces, hairline gray borders,
- * one muted gold accent. Print styles stay black-and-white friendly.
+ * Calm, airy UI: soft grey ground, near-white cards,
+ * one green accent, yellow highlight, thin large type. Light + dark. Print styles stay black-and-white friendly.
  */
 
 @theme inline {
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -36,46 +36,87 @@
   --color-subtle: var(--subtle);
   --color-faint: var(--faint);
   --color-success: var(--success);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
 
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bebas Neue", "Inter", sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
-  --radius: 10px;
+  --radius: 14px;
 
-  /* white back-office ground */
-  --background: #ffffff;
-  --foreground: #1e2228;
+  /* soft grey ground, near-white cards */
+  --background: #eef0ef;
+  --foreground: #1b1f1d;
 
-  --card: #ffffff;
-  --card-foreground: #1e2228;
+  --card: #fbfcfb;
+  --card-foreground: #1b1f1d;
   --popover: #ffffff;
-  --popover-foreground: #1e2228;
+  --popover-foreground: #1b1f1d;
 
-  /* muted gold accent */
-  --primary: #c77a00;
+  /* one green accent */
+  --primary: #2f8f5b;
   --primary-foreground: #ffffff;
 
-  --secondary: #f1f3f5;
-  --secondary-foreground: #1e2228;
+  /* yellow secondary highlight */
+  --highlight: #f2c94c;
+  --highlight-foreground: #3a2f00;
 
-  --muted: #f1f3f5;
-  --muted-foreground: #66707c;
+  --secondary: #e5e8e6;
+  --secondary-foreground: #1b1f1d;
 
-  --accent: #e9edf1;
-  --accent-foreground: #1e2228;
+  --muted: #e9ecea;
+  --muted-foreground: #6b736f;
+
+  --accent: #e3efe8;
+  --accent-foreground: #1b1f1d;
 
   --destructive: #c0392b;
   --destructive-foreground: #ffffff;
 
-  --success: #1e7a46;
-  --border: #dde2e8;
-  --input: #c4cbd3;
-  --ring: #c77a00;
-  --subtle: #f7f8fa;
-  --faint: #9aa3ae;
+  --success: #2f8f5b;
+  --border: #e1e4e2;
+  --input: #d3d8d5;
+  --ring: #2f8f5b;
+  --subtle: #f4f6f5;
+  --faint: #9aa29e;
+}
+
+.dark {
+  --background: #121514;
+  --foreground: #e8ebe9;
+
+  --card: #1a1e1c;
+  --card-foreground: #e8ebe9;
+  --popover: #1f2421;
+  --popover-foreground: #e8ebe9;
+
+  --primary: #4cc28a;
+  --primary-foreground: #0c1a12;
+
+  --highlight: #f2c94c;
+  --highlight-foreground: #2a2200;
+
+  --secondary: #242a27;
+  --secondary-foreground: #e8ebe9;
+
+  --muted: #222725;
+  --muted-foreground: #9aa29e;
+
+  --accent: #1f3328;
+  --accent-foreground: #e8ebe9;
+
+  --destructive: #e5675a;
+  --destructive-foreground: #ffffff;
+
+  --success: #4cc28a;
+  --border: #2a302d;
+  --input: #3a413d;
+  --ring: #4cc28a;
+  --subtle: #171a19;
+  --faint: #6f7773;
 }
 
 @layer base {
@@ -85,15 +126,15 @@
 
   html {
     color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
     -webkit-font-smoothing: antialiased;
   }
 
   body {
     background-color: var(--color-background);
-    background-image:
-      radial-gradient(ellipse 1100px 520px at 12% -12%, rgba(199, 122, 0, 0.05), transparent 62%),
-      radial-gradient(ellipse 900px 460px at 92% 4%, rgba(120, 140, 170, 0.05), transparent 60%);
-    background-attachment: fixed;
     color: var(--color-foreground);
     font-family: var(--font-sans);
     font-size: 14px;
@@ -125,7 +166,7 @@
   /* fixed console sidebar offset (set by <SiteHeader />) */
   @media (min-width: 1024px) {
     body[data-console-sidebar] {
-      padding-left: 220px;
+      padding-left: 248px;
     }
   }
 }
@@ -137,7 +178,8 @@
 
 @utility display {
   font-family: var(--font-display);
-  letter-spacing: 0.03em;
+  font-weight: 200;
+  letter-spacing: -0.02em;
 }
 
 @utility label {
