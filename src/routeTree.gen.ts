@@ -23,6 +23,7 @@ import { Route as AppSettlementsIndexRouteImport } from './routes/_app/settlemen
 import { Route as AppSettlementsIdRouteImport } from './routes/_app/settlements.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiDocumentsIdRouteImport } from './routes/api/documents/$id'
+import { Route as ApiReportsKindRouteImport } from './routes/api/reports/$kind'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -93,6 +94,11 @@ const ApiDocumentsIdRoute = ApiDocumentsIdRouteImport.update({
   path: '/api/documents/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiReportsKindRoute = ApiReportsKindRouteImport.update({
+  id: '/api/reports/$kind',
+  path: '/api/reports/$kind',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/settlements/$id': typeof AppSettlementsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
+  '/api/reports/$kind': typeof ApiReportsKindRoute
   '/settlements/': typeof AppSettlementsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -122,6 +129,7 @@ export interface FileRoutesByTo {
   '/settlements/$id': typeof AppSettlementsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
+  '/api/reports/$kind': typeof ApiReportsKindRoute
   '/settlements': typeof AppSettlementsIndexRoute
 }
 export interface FileRoutesById {
@@ -139,6 +147,7 @@ export interface FileRoutesById {
   '/_app/settlements/$id': typeof AppSettlementsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
+  '/api/reports/$kind': typeof ApiReportsKindRoute
   '/_app/settlements/': typeof AppSettlementsIndexRoute
 }
 export interface FileRouteTypes {
@@ -156,6 +165,7 @@ export interface FileRouteTypes {
     | '/settlements/$id'
     | '/api/auth/$'
     | '/api/documents/$id'
+    | '/api/reports/$kind'
     | '/settlements/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
     | '/settlements/$id'
     | '/api/auth/$'
     | '/api/documents/$id'
+    | '/api/reports/$kind'
     | '/settlements'
   id:
     | '__root__'
@@ -187,6 +198,7 @@ export interface FileRouteTypes {
     | '/_app/settlements/$id'
     | '/api/auth/$'
     | '/api/documents/$id'
+    | '/api/reports/$kind'
     | '/_app/settlements/'
   fileRoutesById: FileRoutesById
 }
@@ -195,6 +207,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiDocumentsIdRoute: typeof ApiDocumentsIdRoute
+  ApiReportsKindRoute: typeof ApiReportsKindRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -297,6 +310,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDocumentsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/reports/$kind': {
+      id: '/api/reports/$kind'
+      path: '/api/reports/$kind'
+      fullPath: '/api/reports/$kind'
+      preLoaderRoute: typeof ApiReportsKindRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -335,6 +355,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiDocumentsIdRoute: ApiDocumentsIdRoute,
+  ApiReportsKindRoute: ApiReportsKindRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
