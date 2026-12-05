@@ -45,10 +45,12 @@ export const uploadFn = createServerFn({ method: "POST" })
   .middleware([requireRole("OWNER", "OFFICE")])
   .validator((d: unknown) => {
     if (!(d instanceof FormData)) throw new Error("Expected a file upload.");
-    const itemId = z.string().uuid().parse(d.get("itemId"));
+    const id = (k: string) => (d.get(k) ? z.string().uuid().parse(d.get(k)) : undefined);
+    const target = { itemId: id("itemId"), taskId: id("taskId"), inspectionId: id("inspectionId") };
+    if (Object.values(target).filter(Boolean).length !== 1) throw new Error("Attach the file to one item.");
     const file = d.get("file");
     if (!(file instanceof File) || file.size === 0) throw new Error("Choose a file.");
     if (file.size > MAX_UPLOAD) throw new Error("Files can be up to 5 MB.");
-    return { itemId, file };
+    return { target, file };
   })
-  .handler(async ({ data, context }) => ({ id: await repo.addDocument(data.itemId, data.file, context.user.id) }));
+  .handler(async ({ data, context }) => ({ id: await repo.addDocument(data.target, data.file, context.user.id) }));

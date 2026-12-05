@@ -19,11 +19,14 @@ import { Route as AppLoadsRouteImport } from './routes/_app/loads'
 import { Route as AppMoneyRouteImport } from './routes/_app/money'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppDriversIdRouteImport } from './routes/_app/drivers.$id'
 import { Route as AppSettlementsIndexRouteImport } from './routes/_app/settlements.index'
 import { Route as AppSettlementsIdRouteImport } from './routes/_app/settlements.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiCronRemindersRouteImport } from './routes/api/cron/reminders'
 import { Route as ApiDocumentsIdRouteImport } from './routes/api/documents/$id'
 import { Route as ApiReportsKindRouteImport } from './routes/api/reports/$kind'
+import { Route as AppFleetKindIdRouteImport } from './routes/_app/fleet.$kind.$id'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -74,6 +77,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppDriversIdRoute = AppDriversIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppDriversRoute,
+} as any)
 const AppSettlementsIndexRoute = AppSettlementsIndexRouteImport.update({
   id: '/settlements/',
   path: '/settlements/',
@@ -89,6 +97,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronRemindersRoute = ApiCronRemindersRouteImport.update({
+  id: '/api/cron/reminders',
+  path: '/api/cron/reminders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDocumentsIdRoute = ApiDocumentsIdRouteImport.update({
   id: '/api/documents/$id',
   path: '/api/documents/$id',
@@ -99,56 +112,70 @@ const ApiReportsKindRoute = ApiReportsKindRouteImport.update({
   path: '/api/reports/$kind',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppFleetKindIdRoute = AppFleetKindIdRouteImport.update({
+  id: '/$kind/$id',
+  path: '/$kind/$id',
+  getParentRoute: () => AppFleetRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/auth': typeof AuthRoute
   '/compliance': typeof AppComplianceRoute
-  '/drivers': typeof AppDriversRoute
-  '/fleet': typeof AppFleetRoute
+  '/drivers': typeof AppDriversRouteWithChildren
+  '/fleet': typeof AppFleetRouteWithChildren
   '/loads': typeof AppLoadsRoute
   '/money': typeof AppMoneyRoute
   '/reports': typeof AppReportsRoute
   '/settings': typeof AppSettingsRoute
+  '/drivers/$id': typeof AppDriversIdRoute
   '/settlements/$id': typeof AppSettlementsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/reminders': typeof ApiCronRemindersRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/reports/$kind': typeof ApiReportsKindRoute
   '/settlements/': typeof AppSettlementsIndexRoute
+  '/fleet/$kind/$id': typeof AppFleetKindIdRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/compliance': typeof AppComplianceRoute
-  '/drivers': typeof AppDriversRoute
-  '/fleet': typeof AppFleetRoute
+  '/drivers': typeof AppDriversRouteWithChildren
+  '/fleet': typeof AppFleetRouteWithChildren
   '/loads': typeof AppLoadsRoute
   '/money': typeof AppMoneyRoute
   '/reports': typeof AppReportsRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
+  '/drivers/$id': typeof AppDriversIdRoute
   '/settlements/$id': typeof AppSettlementsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/reminders': typeof ApiCronRemindersRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/reports/$kind': typeof ApiReportsKindRoute
   '/settlements': typeof AppSettlementsIndexRoute
+  '/fleet/$kind/$id': typeof AppFleetKindIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/_app/compliance': typeof AppComplianceRoute
-  '/_app/drivers': typeof AppDriversRoute
-  '/_app/fleet': typeof AppFleetRoute
+  '/_app/drivers': typeof AppDriversRouteWithChildren
+  '/_app/fleet': typeof AppFleetRouteWithChildren
   '/_app/loads': typeof AppLoadsRoute
   '/_app/money': typeof AppMoneyRoute
   '/_app/reports': typeof AppReportsRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/drivers/$id': typeof AppDriversIdRoute
   '/_app/settlements/$id': typeof AppSettlementsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/reminders': typeof ApiCronRemindersRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/reports/$kind': typeof ApiReportsKindRoute
   '/_app/settlements/': typeof AppSettlementsIndexRoute
+  '/_app/fleet/$kind/$id': typeof AppFleetKindIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -162,11 +189,14 @@ export interface FileRouteTypes {
     | '/money'
     | '/reports'
     | '/settings'
+    | '/drivers/$id'
     | '/settlements/$id'
     | '/api/auth/$'
+    | '/api/cron/reminders'
     | '/api/documents/$id'
     | '/api/reports/$kind'
     | '/settlements/'
+    | '/fleet/$kind/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -178,11 +208,14 @@ export interface FileRouteTypes {
     | '/reports'
     | '/settings'
     | '/'
+    | '/drivers/$id'
     | '/settlements/$id'
     | '/api/auth/$'
+    | '/api/cron/reminders'
     | '/api/documents/$id'
     | '/api/reports/$kind'
     | '/settlements'
+    | '/fleet/$kind/$id'
   id:
     | '__root__'
     | '/_app'
@@ -195,17 +228,21 @@ export interface FileRouteTypes {
     | '/_app/reports'
     | '/_app/settings'
     | '/_app/'
+    | '/_app/drivers/$id'
     | '/_app/settlements/$id'
     | '/api/auth/$'
+    | '/api/cron/reminders'
     | '/api/documents/$id'
     | '/api/reports/$kind'
     | '/_app/settlements/'
+    | '/_app/fleet/$kind/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRouteRoute: typeof AppRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCronRemindersRoute: typeof ApiCronRemindersRoute
   ApiDocumentsIdRoute: typeof ApiDocumentsIdRoute
   ApiReportsKindRoute: typeof ApiReportsKindRoute
 }
@@ -282,6 +319,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/drivers/$id': {
+      id: '/_app/drivers/$id'
+      path: '/$id'
+      fullPath: '/drivers/$id'
+      preLoaderRoute: typeof AppDriversIdRouteImport
+      parentRoute: typeof AppDriversRoute
+    }
     '/_app/settlements/': {
       id: '/_app/settlements/'
       path: '/settlements'
@@ -303,6 +347,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/reminders': {
+      id: '/api/cron/reminders'
+      path: '/api/cron/reminders'
+      fullPath: '/api/cron/reminders'
+      preLoaderRoute: typeof ApiCronRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/documents/$id': {
       id: '/api/documents/$id'
       path: '/api/documents/$id'
@@ -317,13 +368,44 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiReportsKindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/fleet/$kind/$id': {
+      id: '/_app/fleet/$kind/$id'
+      path: '/$kind/$id'
+      fullPath: '/fleet/$kind/$id'
+      preLoaderRoute: typeof AppFleetKindIdRouteImport
+      parentRoute: typeof AppFleetRoute
+    }
   }
 }
 
+interface AppDriversRouteChildren {
+  AppDriversIdRoute: typeof AppDriversIdRoute
+}
+
+const AppDriversRouteChildren: AppDriversRouteChildren = {
+  AppDriversIdRoute: AppDriversIdRoute,
+}
+
+const AppDriversRouteWithChildren = AppDriversRoute._addFileChildren(
+  AppDriversRouteChildren,
+)
+
+interface AppFleetRouteChildren {
+  AppFleetKindIdRoute: typeof AppFleetKindIdRoute
+}
+
+const AppFleetRouteChildren: AppFleetRouteChildren = {
+  AppFleetKindIdRoute: AppFleetKindIdRoute,
+}
+
+const AppFleetRouteWithChildren = AppFleetRoute._addFileChildren(
+  AppFleetRouteChildren,
+)
+
 interface AppRouteRouteChildren {
   AppComplianceRoute: typeof AppComplianceRoute
-  AppDriversRoute: typeof AppDriversRoute
-  AppFleetRoute: typeof AppFleetRoute
+  AppDriversRoute: typeof AppDriversRouteWithChildren
+  AppFleetRoute: typeof AppFleetRouteWithChildren
   AppLoadsRoute: typeof AppLoadsRoute
   AppMoneyRoute: typeof AppMoneyRoute
   AppReportsRoute: typeof AppReportsRoute
@@ -335,8 +417,8 @@ interface AppRouteRouteChildren {
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppComplianceRoute: AppComplianceRoute,
-  AppDriversRoute: AppDriversRoute,
-  AppFleetRoute: AppFleetRoute,
+  AppDriversRoute: AppDriversRouteWithChildren,
+  AppFleetRoute: AppFleetRouteWithChildren,
   AppLoadsRoute: AppLoadsRoute,
   AppMoneyRoute: AppMoneyRoute,
   AppReportsRoute: AppReportsRoute,
@@ -354,6 +436,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRouteRoute: AppRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCronRemindersRoute: ApiCronRemindersRoute,
   ApiDocumentsIdRoute: ApiDocumentsIdRoute,
   ApiReportsKindRoute: ApiReportsKindRoute,
 }

@@ -45,7 +45,7 @@ function Cell({ f, row, options }: { f: Field; row: Row; options: Options }) {
   return <>{String(v)}</>;
 }
 
-export function RecordsPage({ entity, role, tabs }: { entity: Entity; role: Role; tabs?: React.ReactNode }) {
+export function RecordsPage({ entity, role, tabs, detail }: { entity: Entity; role: Role; tabs?: React.ReactNode; detail?: (id: string) => React.ReactNode }) {
   const { data } = useSuspenseQuery(recordsQuery(entity));
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const cols = FIELDS[entity].filter((f) => f.column);
@@ -97,9 +97,10 @@ export function RecordsPage({ entity, role, tabs }: { entity: Entity; role: Role
                   onClick={writer ? () => setEditing(r) : undefined}
                   className={`border-t border-border/70 ${writer ? "cursor-pointer hover:bg-accent/60" : ""}`}
                 >
-                  {cols.map((c) => (
+                  {cols.map((c, i) => (
                     <td key={c.name} className="px-4 py-3">
                       <Cell f={c} row={r} options={data.options as Options} />
+                      {i === 0 && detail ? <span onClick={(e) => e.stopPropagation()}>{detail(r.id)}</span> : null}
                     </td>
                   ))}
                   {extra.map(([k]) => (

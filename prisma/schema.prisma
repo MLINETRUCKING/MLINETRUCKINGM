@@ -160,6 +160,10 @@ model Driver {
   id             String     @id @default(uuid()) @db.Uuid
   name           String
   type           DriverType @default(COMPANY)
+  stage          DriverStage @default(ACTIVE)
+  terminatedOn   DateTime?  @db.Date
+  terminationReason String?
+  tasks          DriverTask[]
   active         Boolean    @default(true)
   phone          String?
   email          String?
@@ -216,6 +220,7 @@ model Truck {
   loads               Load[]
   expenses            Expense[]
   fuel                FuelPurchase[]
+  inspections         Inspection[]
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 
@@ -238,6 +243,7 @@ model Trailer {
   notes               String?
   compliance          ComplianceItem[]
   loads               Load[]
+  inspections         Inspection[]
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
 
@@ -289,6 +295,10 @@ model Document {
   storageKey   String?
   itemId       String?         @db.Uuid
   item         ComplianceItem? @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  taskId       String?         @db.Uuid
+  task         DriverTask?     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  inspectionId String?         @db.Uuid
+  inspection   Inspection?     @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
   uploadedById String?         @db.Uuid
   createdAt    DateTime        @default(now())
 
@@ -461,5 +471,63 @@ model FuelPurchase {
 
   @@index([truckId, date])
   @@map("fuel_purchase")
+  @@schema("app")
+}
+
+// ————— Onboarding / offboarding & inspection history —————
+
+enum DriverStage {
+  APPLICANT
+  ONBOARDING
+  ACTIVE
+  OFFBOARDING
+  TERMINATED
+
+  @@schema("app")
+}
+
+/// One checklist step for a driver, from the onboarding or offboarding template.
+model DriverTask {
+  id        String     @id @default(uuid()) @db.Uuid
+  driverId  String     @db.Uuid
+  driver    Driver     @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  phase     String
+  key       String
+  doneOn    DateTime?  @db.Date
+  /// Some steps have an expiry (e.g. medical card) or a follow-up date.
+  expiresOn DateTime?  @db.Date
+  notes     String?
+  documents Document[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([driverId, phase, key])
+  @@map("driver_task")
+  @@schema("app")
+}
+
+/// Every inspection ever done, so history is kept instead of overwritten.
+model Inspection {
+  id        String     @id @default(uuid()) @db.Uuid
+  truckId   String?    @db.Uuid
+  truck     Truck?     @relation(fields: [truckId], references: [id], onDelete: Cascade)
+  trailerId String?    @db.Uuid
+  trailer   Trailer?   @relation(fields: [trailerId], references: [id], onDelete: Cascade)
+  date      DateTime   @db.Date
+  type      String
+  result    String
+  level     String?
+  location  String?
+  inspector String?
+  reportNo  String?
+  defects   String?
+  notes     String?
+  documents Document[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([truckId, date])
+  @@index([trailerId, date])
+  @@map("inspection")
   @@schema("app")
 }

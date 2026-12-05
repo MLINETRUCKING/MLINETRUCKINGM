@@ -56,7 +56,7 @@ export const TRUCK_FIELDS: Field[] = [
   { name: "plateState", label: "Plate state", kind: "text", group: "Truck" },
   { name: "ownership", label: "Ownership", kind: "select", options: OWNERSHIP, column: true, group: "Truck" },
   { name: "status", label: "Status", kind: "select", options: STATUS, column: true, group: "Truck" },
-  { name: "annualInspection", label: "Annual DOT inspection due", kind: "date", column: true, group: "Compliance" },
+  { name: "annualInspection", label: "Next inspection due (O/O every 4 months)", kind: "date", column: true, group: "Compliance" },
   { name: "registrationExpires", label: "Registration / cab card expires", kind: "date", group: "Compliance" },
   { name: "notes", label: "Notes", kind: "textarea", group: "Notes" },
 ];
@@ -70,7 +70,7 @@ export const TRAILER_FIELDS: Field[] = [
   { name: "plateState", label: "Plate state", kind: "text", group: "Trailer" },
   { name: "ownership", label: "Ownership", kind: "select", options: OWNERSHIP, group: "Trailer" },
   { name: "status", label: "Status", kind: "select", options: STATUS, column: true, group: "Trailer" },
-  { name: "annualInspection", label: "Annual DOT inspection due", kind: "date", column: true, group: "Compliance" },
+  { name: "annualInspection", label: "Next inspection due (O/O every 4 months)", kind: "date", column: true, group: "Compliance" },
   { name: "registrationExpires", label: "Registration expires", kind: "date", group: "Compliance" },
   { name: "notes", label: "Notes", kind: "textarea", group: "Notes" },
 ];

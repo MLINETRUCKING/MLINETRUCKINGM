@@ -127,19 +127,22 @@ export async function deleteItem(id: string) {
   await db().complianceItem.delete({ where: { id } });
 }
 
-export async function addDocument(itemId: string, file: File, userId: string) {
+export async function addDocument(target: { itemId?: string; taskId?: string; inspectionId?: string }, file: File, userId: string) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const doc = await db().document.create({
-    data: { itemId, name: file.name.slice(0, 200), mimeType: file.type || "application/octet-stream", size: bytes.byteLength, data: bytes, uploadedById: userId },
+    data: { ...target, name: file.name.slice(0, 200), mimeType: file.type || "application/octet-stream", size: bytes.byteLength, data: bytes, uploadedById: userId },
     select: { id: true },
   });
   return doc.id;
 }
 
 export async function getDocument(id: string, user: { id: string; role: Role }) {
-  const doc = await db().document.findUnique({ where: { id }, include: { item: { select: { driver: { select: { userId: true } } } } } });
+  const doc = await db().document.findUnique({
+    where: { id },
+    include: { item: { select: { driver: { select: { userId: true } } } }, task: { select: { driver: { select: { userId: true } } } } },
+  });
   if (!doc) return null;
-  if (user.role === "DRIVER" && doc.item?.driver?.userId !== user.id) return null;
+  if (user.role === "DRIVER" && (doc.item?.driver?.userId ?? doc.task?.driver.userId) !== user.id) return null;
   return doc;
 }
 

@@ -37,7 +37,7 @@ export const KINDS: Record<Subject, readonly (readonly [string, string])[]> = {
 export const FIELD_KINDS: Record<string, string> = {
   cdlExpires: "CDL",
   medicalExpires: "Medical card",
-  annualInspection: "Annual DOT inspection",
+  annualInspection: "Inspection",
   registrationExpires: "Registration",
 };
 
