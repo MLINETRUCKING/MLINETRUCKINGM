@@ -30,6 +30,9 @@ const TITLES: Record<Entity, [string, string]> = {
 
 type Options = Record<string, { id: string; label: string }[]>;
 
+/** Only expiry dates get the due-soon / overdue colouring. */
+const EXPIRY = new Set(["cdlExpires", "medicalExpires", "annualInspection", "registrationExpires"]);
+
 /** Days until a date (negative = past). */
 function daysUntil(v: unknown) {
   if (typeof v !== "string") return null;
@@ -43,6 +46,7 @@ function Cell({ f, row, options }: { f: Field; row: Row; options: Options }) {
     return <>{options[f.rel!]?.find((o) => o.id === v)?.label ?? "—"}</>;
   if (f.kind === "select")
     return <>{f.options?.find((o) => o[0] === v)?.[1] ?? String(v)}</>;
+  if (f.kind === "date" && !EXPIRY.has(f.name)) return <span className="tabular-nums">{String(v)}</span>;
   if (f.kind === "date") {
     const d = daysUntil(v);
     const tone =
@@ -139,7 +143,7 @@ export function RecordsPage({
                       className={`cursor-pointer border-t border-border/70 hover:bg-accent/60 ${editing !== "new" && editing?.id === r.id ? "bg-secondary" : ""}`}
                     >
                       {cols.map((c, i) => (
-                        <td key={c.name} className="px-4 py-3">
+                        <td key={c.name} className="whitespace-nowrap px-4 py-3">
                           <Cell
                             f={c}
                             row={r}

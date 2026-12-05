@@ -106,7 +106,7 @@ function Overview({ year }: { year: number }) {
         ))}
       </div>
       <p className="text-[12px] text-muted-foreground">
-        Net income = gross − owner-operators' share (they keep 90% or 88%, you keep 10% or 12%) − company driver pay (approved statements) − fuel − truck maintenance − other expenses. Loads count by delivery date (pickup if missing).
+        Net income = gross − owner-operators' share (they keep 90% or 88%, you keep 10% or 12%) − company driver pay (25% of their loads) − fuel − truck maintenance − other expenses. Loads count by delivery date (pickup if missing).
       </p>
 
       <section className="rounded-[16px] bg-card p-5">

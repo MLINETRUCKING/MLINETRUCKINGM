@@ -36,10 +36,12 @@ export async function overview(year: number) {
     if (d) {
       const m = months[d.getUTCMonth()]!;
       m.revenue += pay;
-      if (l.driver?.type === "OWNER_OPERATOR" && l.driver.payType === "PERCENT") {
+      if (l.driver?.payType === "PERCENT") {
         const share = (pay * l.driver.payRate.toNumber()) / 100;
-        m.ooShare += share;
-        m.companyCut += pay - share;
+        if (l.driver.type === "OWNER_OPERATOR") {
+          m.ooShare += share;
+          m.companyCut += pay - share;
+        } else m.driverPay += share; // company driver pay (25%), from the loads so it doesn't wait for approved statements
       }
     }
     const t = l.truckId ? truckStats.get(l.truckId) : undefined;
@@ -49,7 +51,7 @@ export async function overview(year: number) {
       t.empty += l.deadheadMiles ?? 0;
     }
   }
-  for (const s of settlements) if (s.driver.type === "COMPANY") months[s.periodEnd.getUTCMonth()]!.driverPay += n(s.driverPay);
+  void settlements;
   for (const e of expenses) {
     if (MAINT.has(e.category)) months[e.date.getUTCMonth()]!.maintenance += n(e.amount);
     else months[e.date.getUTCMonth()]!.expenses += n(e.amount);

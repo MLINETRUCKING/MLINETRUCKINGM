@@ -179,17 +179,17 @@ export function CompliancePage({ role }: { role: Role }) {
                       onClick={writer ? () => setEditing(e) : undefined}
                       className={`border-t border-border/70 ${writer ? "cursor-pointer hover:bg-accent/60" : ""} ${editing !== "new" && editing?.key === e.key ? "bg-secondary" : ""}`}
                     >
-                      <td className="px-4 py-3">{e.subjectName}</td>
-                      <td className="px-4 py-3">{e.label}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{e.subjectName}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{e.label}</td>
                       <td className="px-4 py-3 tabular-nums">{e.dueDate}</td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3">
                         <span
                           className={`rounded-full px-2 py-0.5 ${TONE[urgency(e.days)]}`}
                         >
                           {dueText(e.days)}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3">
                         {e.docs.map((d) => (
                           <a
                             key={d.id}
