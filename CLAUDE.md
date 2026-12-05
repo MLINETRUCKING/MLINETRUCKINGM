@@ -1,29 +1,16 @@
-# Working on this repo
+# Working on this repo (rebuild)
 
-Read `docs/ROADMAP.md` for the plan and current phase. Build phase by phase; don't start a phase without the owner's go-ahead.
+This branch is the from-scratch rebuild of the M-Line Link Operation console. The old app stays live from `main` until the switch-over in phase 6. Plan: `docs/PLAN.md`. Build phase by phase; don't start a phase without the owner's go-ahead.
 
 ## Conventions
-- **Architecture:** feature-based. Each feature lives in `src/features/<feature>/`:
-  - `server/` — server-only code (Prisma repositories, services). Browser code can never import it (enforced at build time by TanStack import protection).
-  - `*.functions.ts` (feature root) — `createServerFn` RPC endpoints. Import server modules here and use them **only inside `.handler()`**.
-  - `*.middleware.ts` (feature root) — `createMiddleware` definitions; server logic only inside `.server()`.
-  - `schemas.ts` (zod), `components/`, `hooks/`.
-  Routes in `src/routes/` stay thin and compose features. Shared UI in `src/components/ui` (shadcn), shared utilities in `src/lib` (`db.server.ts` is the Prisma client).
-- **Rendering:** server-side first. Load data in route `loader`s via server functions; render on the server; hydrate. Use `ssr: false` only when a page truly can't render on the server.
-- **Data access:** only through server functions. Never query the database from the browser.
-- **Prisma:** schema in `prisma/schema.prisma`, all app tables in the `tms` Postgres schema (legacy `public` tables are untouched and unused). Every change goes through `bun run db:migrate` (creates a migration); production applies them automatically during Vercel **production** builds only (`scripts/migrate-if-production.mjs`). Avoid N+1 (use `include`/`select`, the per-request `Lookups` cache). Wrap multi-row writes in `prisma.$transaction`; inside a transaction run queries sequentially (one connection).
-- **Verifying data changes:** `DATABASE_URL=… bun run db:verify <ownerUserId>` against a local copy (never production) checks round-trips, roles, N+1, numbering and rollback.
-- **Caching:** set `staleTime` deliberately; invalidate (`invalidateQueries` / `router.invalidate()`) after every mutation. No CDN caching of per-user data.
-- **UI:** shadcn/ui components explicitly (`src/components/ui`), Tailwind for styling, one consistent design system following Impeccable guidance. **No background animations.**
-- **Security:** validate every server function input with zod; check role (owner/driver) on the server for every read and write.
-- **Cost:** stay within free tiers; budget ceiling ~$30/month (Vercel Pro + optional Prisma Postgres).
+- Feature-based: `src/features/<feature>/` with `server/` (server-only, never imported by the browser), `*.functions.ts` (`createServerFn`), `*.middleware.ts`, `schemas.ts` (zod), `components/`.
+- Routes in `src/routes/` stay thin. Console pages live under `src/routes/_app/` (session checked on the server). Shared UI in `src/components/ui` (shadcn), layout in `src/components/layout`.
+- Server-side first: load data in route loaders through server functions. Never query the database from the browser.
+- Roles: OWNER, OFFICE, ACCOUNTANT (read-only), DRIVER (own records only). Check them on the server in every server function with `requireUser` / `requireRole` / `requireWriter` from `features/auth/access.middleware.ts`. Validate every input with zod.
+- Prisma: all tables in the `app` schema. Every change through `bun run db:migrate`. Avoid N+1; wrap multi-row writes in `prisma.$transaction`.
+- UI: design tokens in `src/styles.css` (soft grey ground, near-white cards, green primary, yellow `highlight`, thin `display` headings, light and dark). shadcn + Tailwind, Impeccable guidance. No background animations.
+- Cost ceiling ~$30/month.
 
 ## Commands
-- `bun install` (also generates the Prisma client), `bun run dev` (port 8080), `bun run build`, `bun run lint`
-- Typecheck: `bunx tsc --noEmit`
-- DB: `bun run db:migrate` (new migration, needs `DIRECT_DATABASE_URL` + `SHADOW_DATABASE_URL`), `bun run db:deploy`, `bun run db:verify`
-
-## Environment
-- Runtime: `POSTGRES_PRISMA_URL` (pooled; set by Vercel's Supabase integration) or `DATABASE_URL` locally.
-- Migrations: `POSTGRES_URL_NON_POOLING` (Vercel) or `DIRECT_DATABASE_URL` locally.
-- Auth (until Phase 3): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+`bun install`, `bun run dev -- --port 3000`, `bun run build`, `bun run typecheck`, `bun run db:migrate`.
+Env: see `.env.example`.

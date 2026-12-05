@@ -1,28 +1,37 @@
 import { createMiddleware } from "@tanstack/react-start";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { canWrite, type Role } from "./roles";
+import { auth } from "./server/auth";
 
-import { ForbiddenError, resolveAccess } from "./server/membership";
+export class AccessError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AccessError";
+  }
+}
 
-/**
- * Server-function middleware. Defined outside `server/` because routes reference it;
- * the `.server()` bodies (and their database access) only ever run on the server.
- */
+/** Server functions: a signed-in, active user. Adds `context.user` with role. */
+export const requireUser = createMiddleware({ type: "function" }).server(async ({ next }) => {
+  const session = await auth().api.getSession({ headers: getRequestHeaders() });
+  const u = session?.user as (NonNullable<typeof session>["user"] & { role?: Role; active?: boolean }) | undefined;
+  if (!u || u.active === false) throw new AccessError("Your session has ended. Please sign in again.");
+  return next({ context: { user: { id: u.id, email: u.email, name: u.name, role: u.role ?? "DRIVER" } } });
+});
 
-/** Signed in (Supabase token) + member of a business. Adds `context.access`. */
-export const requireAccess = createMiddleware({ type: "function" })
-  .middleware([requireSupabaseAuth])
+/** Only the given roles. */
+export const requireRole = (...roles: Role[]) =>
+  createMiddleware({ type: "function" })
+    .middleware([requireUser])
+    .server(async ({ next, context }) => {
+      if (!roles.includes(context.user.role)) throw new AccessError("You don't have access to that.");
+      return next();
+    });
+
+/** Any role that may change data (everyone but the accountant). */
+export const requireWriter = createMiddleware({ type: "function" })
+  .middleware([requireUser])
   .server(async ({ next, context }) => {
-    const claims = context.claims as { email?: string };
-    const access = await resolveAccess(context.userId, claims.email ?? null);
-    if (!access) throw new ForbiddenError("Your login isn't linked to a business yet. Ask the owner to add you.");
-    return next({ context: { access } });
-  });
-
-/** Same as requireAccess, but the user must be the business owner. */
-export const requireOwner = createMiddleware({ type: "function" })
-  .middleware([requireAccess])
-  .server(async ({ next, context }) => {
-    if (context.access.role !== "owner") throw new ForbiddenError("Only the business owner can do that.");
+    if (!canWrite(context.user.role)) throw new AccessError("Your login is read-only.");
     return next();
   });
