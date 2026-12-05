@@ -185,6 +185,7 @@ model Driver {
   ownedTrucks    Truck[]    @relation("TruckOwner")
   compliance     ComplianceItem[]
   loads          Load[]
+  settlements    Settlement[]
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
@@ -345,6 +346,8 @@ model Load {
   loadedMiles   Int?
   deadheadMiles Int?
   status        LoadStatus @default(BOOKED)
+  settlementId  String?    @db.Uuid
+  settlement    Settlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
   invoicedOn    DateTime?  @db.Date
   paidOn        DateTime?  @db.Date
   notes         String?
@@ -355,5 +358,60 @@ model Load {
   @@index([status])
   @@index([pickupDate])
   @@map("load")
+  @@schema("app")
+}
+
+// ————— Phase 4: settlements —————
+
+enum SettlementStatus {
+  DRAFT
+  APPROVED
+  PAID
+
+  @@schema("app")
+}
+
+/// One driver's pay statement for one pay period. Locked once approved.
+model Settlement {
+  id          String           @id @default(uuid()) @db.Uuid
+  number      Int              @default(autoincrement())
+  driverId    String           @db.Uuid
+  driver      Driver           @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  periodStart DateTime         @db.Date
+  periodEnd   DateTime         @db.Date
+  payDate     DateTime?        @db.Date
+  status      SettlementStatus @default(DRAFT)
+  gross       Decimal          @default(0) @db.Decimal(12, 2)
+  driverPay   Decimal          @default(0) @db.Decimal(12, 2)
+  deductions  Decimal          @default(0) @db.Decimal(12, 2)
+  net         Decimal          @default(0) @db.Decimal(12, 2)
+  /// Pay terms copied at creation, so later profile edits never change old statements.
+  terms       String
+  notes       String?
+  approvedAt  DateTime?
+  paidAt      DateTime?
+  loads       Load[]
+  lines       SettlementLine[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([number])
+  @@index([driverId])
+  @@map("settlement")
+  @@schema("app")
+}
+
+/// Positive amount = deduction from pay; negative = added to pay (bonus, reimbursement).
+model SettlementLine {
+  id           String     @id @default(uuid()) @db.Uuid
+  settlementId String     @db.Uuid
+  settlement   Settlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  kind         String
+  description  String?
+  date         DateTime?  @db.Date
+  amount       Decimal    @db.Decimal(12, 2)
+
+  @@index([settlementId])
+  @@map("settlement_line")
   @@schema("app")
 }

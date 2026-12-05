@@ -19,7 +19,8 @@ import { Route as AppLoadsRouteImport } from './routes/_app/loads'
 import { Route as AppMoneyRouteImport } from './routes/_app/money'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
-import { Route as AppSettlementsRouteImport } from './routes/_app/settlements'
+import { Route as AppSettlementsIndexRouteImport } from './routes/_app/settlements.index'
+import { Route as AppSettlementsIdRouteImport } from './routes/_app/settlements.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiDocumentsIdRouteImport } from './routes/api/documents/$id'
 
@@ -72,9 +73,14 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppSettlementsRoute = AppSettlementsRouteImport.update({
-  id: '/settlements',
-  path: '/settlements',
+const AppSettlementsIndexRoute = AppSettlementsIndexRouteImport.update({
+  id: '/settlements/',
+  path: '/settlements/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppSettlementsIdRoute = AppSettlementsIdRouteImport.update({
+  id: '/settlements/$id',
+  path: '/settlements/$id',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -98,9 +104,10 @@ export interface FileRoutesByFullPath {
   '/money': typeof AppMoneyRoute
   '/reports': typeof AppReportsRoute
   '/settings': typeof AppSettingsRoute
-  '/settlements': typeof AppSettlementsRoute
+  '/settlements/$id': typeof AppSettlementsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
+  '/settlements/': typeof AppSettlementsIndexRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
@@ -111,10 +118,11 @@ export interface FileRoutesByTo {
   '/money': typeof AppMoneyRoute
   '/reports': typeof AppReportsRoute
   '/settings': typeof AppSettingsRoute
-  '/settlements': typeof AppSettlementsRoute
   '/': typeof AppIndexRoute
+  '/settlements/$id': typeof AppSettlementsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
+  '/settlements': typeof AppSettlementsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -127,10 +135,11 @@ export interface FileRoutesById {
   '/_app/money': typeof AppMoneyRoute
   '/_app/reports': typeof AppReportsRoute
   '/_app/settings': typeof AppSettingsRoute
-  '/_app/settlements': typeof AppSettlementsRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/settlements/$id': typeof AppSettlementsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
+  '/_app/settlements/': typeof AppSettlementsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -144,9 +153,10 @@ export interface FileRouteTypes {
     | '/money'
     | '/reports'
     | '/settings'
-    | '/settlements'
+    | '/settlements/$id'
     | '/api/auth/$'
     | '/api/documents/$id'
+    | '/settlements/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -157,10 +167,11 @@ export interface FileRouteTypes {
     | '/money'
     | '/reports'
     | '/settings'
-    | '/settlements'
     | '/'
+    | '/settlements/$id'
     | '/api/auth/$'
     | '/api/documents/$id'
+    | '/settlements'
   id:
     | '__root__'
     | '/_app'
@@ -172,10 +183,11 @@ export interface FileRouteTypes {
     | '/_app/money'
     | '/_app/reports'
     | '/_app/settings'
-    | '/_app/settlements'
     | '/_app/'
+    | '/_app/settlements/$id'
     | '/api/auth/$'
     | '/api/documents/$id'
+    | '/_app/settlements/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -257,11 +269,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/_app/settlements': {
-      id: '/_app/settlements'
+    '/_app/settlements/': {
+      id: '/_app/settlements/'
       path: '/settlements'
-      fullPath: '/settlements'
-      preLoaderRoute: typeof AppSettlementsRouteImport
+      fullPath: '/settlements/'
+      preLoaderRoute: typeof AppSettlementsIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/settlements/$id': {
+      id: '/_app/settlements/$id'
+      path: '/settlements/$id'
+      fullPath: '/settlements/$id'
+      preLoaderRoute: typeof AppSettlementsIdRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/api/auth/$': {
@@ -289,8 +308,9 @@ interface AppRouteRouteChildren {
   AppMoneyRoute: typeof AppMoneyRoute
   AppReportsRoute: typeof AppReportsRoute
   AppSettingsRoute: typeof AppSettingsRoute
-  AppSettlementsRoute: typeof AppSettlementsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppSettlementsIdRoute: typeof AppSettlementsIdRoute
+  AppSettlementsIndexRoute: typeof AppSettlementsIndexRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
@@ -301,8 +321,9 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppMoneyRoute: AppMoneyRoute,
   AppReportsRoute: AppReportsRoute,
   AppSettingsRoute: AppSettingsRoute,
-  AppSettlementsRoute: AppSettlementsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppSettlementsIdRoute: AppSettlementsIdRoute,
+  AppSettlementsIndexRoute: AppSettlementsIndexRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(

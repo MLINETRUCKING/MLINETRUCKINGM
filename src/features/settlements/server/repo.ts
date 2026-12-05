@@ -1,0 +1,204 @@
+import { Prisma } from "@/generated/prisma/client";
+import { db } from "@/lib/db.server";
+import type { Role } from "@/features/auth/roles";
+
+import { ADDS } from "../kinds";
+
+const D = (v: Prisma.Decimal | number | string | null | undefined) => new Prisma.Decimal(v ?? 0);
+const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+const day = (s: string) => new Date(`${s}T00:00:00Z`);
+
+type Tx = Prisma.TransactionClient;
+
+function termsText(d: { type: string; payType: string; payRate: Prisma.Decimal; payPeriod: string; payTrigger: string; payTriggerDays: number | null }) {
+  const rate = d.payRate.toString();
+  const how = d.payType === "PERCENT" ? `${rate}% of gross` : d.payType === "PER_MILE" ? `$${rate} per loaded mile` : `$${rate} per load`;
+  const when = d.payTrigger === "CUSTOMER_PAID" ? "loads the customer has paid" : `${d.payTriggerDays ?? 15} days after paperwork`;
+  return `${d.type === "OWNER_OPERATOR" ? "Owner-operator" : "Company driver"} · ${how} · ${d.payPeriod === "WEEKLY" ? "weekly" : "every two weeks"} · ${when}`;
+}
+
+/** Recompute totals from the attached loads and lines (inside a transaction). */
+async function recalc(tx: Tx, id: string) {
+  const s = await tx.settlement.findUniqueOrThrow({
+    where: { id },
+    include: { driver: true, loads: { select: { rate: true, detention: true, extras: true, loadedMiles: true } }, lines: { select: { kind: true, amount: true } } },
+  });
+  const gross = s.loads.reduce((a, l) => a.add(D(l.rate)).add(D(l.detention)).add(D(l.extras)), D(0));
+  const r = s.driver.payRate;
+  const driverPay =
+    s.driver.payType === "PERCENT"
+      ? gross.mul(r).div(100)
+      : s.driver.payType === "PER_MILE"
+        ? s.loads.reduce((a, l) => a.add(D(l.loadedMiles ?? 0).mul(r)), D(0))
+        : r.mul(s.loads.length);
+  const deductions = s.lines.reduce((a, l) => (ADDS.has(l.kind) ? a.sub(D(l.amount)) : a.add(D(l.amount))), D(0));
+  const net = driverPay.sub(deductions);
+  await tx.settlement.update({
+    where: { id },
+    data: { gross: gross.toDecimalPlaces(2), driverPay: driverPay.toDecimalPlaces(2), deductions: deductions.toDecimalPlaces(2), net: net.toDecimalPlaces(2) },
+  });
+}
+
+async function assertDraft(tx: Tx, id: string) {
+  const s = await tx.settlement.findUniqueOrThrow({ where: { id }, select: { status: true } });
+  if (s.status !== "DRAFT") throw new Error("This statement is approved and locked.");
+}
+
+/** Loads that could go on a statement: the driver's, delivered in the period, not yet settled. */
+function eligibleWhere(driverId: string, start: Date, end: Date, paidOnly: boolean): Prisma.LoadWhereInput {
+  return {
+    driverId,
+    settlementId: null,
+    status: paidOnly ? "PAID" : { in: ["DELIVERED", "INVOICED", "PAID"] },
+    OR: [{ deliveryDate: { gte: start, lte: end } }, { deliveryDate: null, pickupDate: { gte: start, lte: end } }],
+  };
+}
+
+export async function create(input: { driverId: string; periodStart: string; periodEnd: string; payDate?: string | null }) {
+  const start = day(input.periodStart);
+  const end = day(input.periodEnd);
+  if (end < start) throw new Error("The period ends before it starts.");
+  return db().$transaction(async (tx) => {
+    const d = await tx.driver.findUniqueOrThrow({ where: { id: input.driverId } });
+    const s = await tx.settlement.create({
+      data: { driverId: d.id, periodStart: start, periodEnd: end, payDate: input.payDate ? day(input.payDate) : null, terms: termsText(d) },
+    });
+    await tx.load.updateMany({ where: eligibleWhere(d.id, start, end, d.payTrigger === "CUSTOMER_PAID"), data: { settlementId: s.id } });
+    await recalc(tx, s.id);
+    return s.id;
+  });
+}
+
+export async function list(user: { id: string; role: Role }) {
+  const rows = await db().settlement.findMany({
+    where: user.role === "DRIVER" ? { driver: { userId: user.id }, status: { not: "DRAFT" } } : {},
+    include: { driver: { select: { name: true } }, _count: { select: { loads: true } } },
+    orderBy: [{ periodEnd: "desc" }, { number: "desc" }],
+    take: 300,
+  });
+  return rows.map((s) => ({
+    id: s.id,
+    number: s.number,
+    driver: s.driver.name,
+    period: `${iso(s.periodStart)} – ${iso(s.periodEnd)}`,
+    payDate: iso(s.payDate),
+    status: s.status,
+    loads: s._count.loads,
+    gross: s.gross.toFixed(2),
+    net: s.net.toFixed(2),
+  }));
+}
+
+export async function detail(id: string, user: { id: string; role: Role }) {
+  const s = await db().settlement.findUnique({
+    where: { id },
+    include: {
+      driver: { select: { id: true, name: true, userId: true, type: true } },
+      loads: { include: { broker: { select: { name: true } } }, orderBy: { pickupDate: "asc" } },
+      lines: { orderBy: [{ date: "asc" }, { kind: "asc" }] },
+    },
+  });
+  if (!s) return null;
+  if (user.role === "DRIVER" && (s.driver.userId !== user.id || s.status === "DRAFT")) return null;
+  // Escrow held to date: every escrow line on approved or paid statements.
+  const escrow = await db().settlementLine.aggregate({
+    where: { kind: "ESCROW", settlement: { driverId: s.driverId, status: { in: ["APPROVED", "PAID"] } } },
+    _sum: { amount: true },
+  });
+  const candidates =
+    s.status === "DRAFT" && user.role !== "DRIVER"
+      ? await db().load.findMany({
+          where: { driverId: s.driverId, settlementId: null, status: { not: "CANCELLED" } },
+          select: { id: true, loadNumber: true, lane: true, pickupDate: true, rate: true, status: true },
+          orderBy: { pickupDate: "desc" },
+          take: 50,
+        })
+      : [];
+  return {
+    id: s.id,
+    number: s.number,
+    status: s.status,
+    driver: s.driver.name,
+    driverType: s.driver.type,
+    terms: s.terms,
+    periodStart: iso(s.periodStart)!,
+    periodEnd: iso(s.periodEnd)!,
+    payDate: iso(s.payDate),
+    notes: s.notes,
+    gross: s.gross.toFixed(2),
+    driverPay: s.driverPay.toFixed(2),
+    deductions: s.deductions.toFixed(2),
+    net: s.net.toFixed(2),
+    escrowHeld: D(escrow._sum.amount).toFixed(2),
+    loads: s.loads.map((l) => ({
+      id: l.id,
+      loadNumber: l.loadNumber,
+      broker: l.broker?.name ?? null,
+      lane: l.lane,
+      pickupDate: iso(l.pickupDate),
+      loadedMiles: l.loadedMiles,
+      pay: D(l.rate).add(D(l.detention)).add(D(l.extras)).toFixed(2),
+      status: l.status,
+    })),
+    lines: s.lines.map((l) => ({ id: l.id, kind: l.kind, description: l.description, date: iso(l.date), amount: l.amount.toFixed(2) })),
+    candidates: candidates.map((c) => ({ id: c.id, label: `${c.loadNumber} · ${c.lane ?? ""} · ${iso(c.pickupDate) ?? ""} · $${c.rate.toFixed(2)} · ${c.status.toLowerCase()}` })),
+  };
+}
+
+export async function addLine(input: { settlementId: string; kind: string; description?: string | null; date?: string | null; amount: number }) {
+  await db().$transaction(async (tx) => {
+    await assertDraft(tx, input.settlementId);
+    await tx.settlementLine.create({
+      data: { settlementId: input.settlementId, kind: input.kind, description: input.description ?? null, date: input.date ? day(input.date) : null, amount: D(input.amount) },
+    });
+    await recalc(tx, input.settlementId);
+  });
+}
+
+export async function removeLine(id: string) {
+  await db().$transaction(async (tx) => {
+    const l = await tx.settlementLine.findUniqueOrThrow({ where: { id } });
+    await assertDraft(tx, l.settlementId);
+    await tx.settlementLine.delete({ where: { id } });
+    await recalc(tx, l.settlementId);
+  });
+}
+
+export async function setLoad(settlementId: string, loadId: string, attach: boolean) {
+  await db().$transaction(async (tx) => {
+    await assertDraft(tx, settlementId);
+    const s = await tx.settlement.findUniqueOrThrow({ where: { id: settlementId }, select: { driverId: true } });
+    const n = await tx.load.updateMany({
+      where: attach ? { id: loadId, driverId: s.driverId, settlementId: null } : { id: loadId, settlementId },
+      data: { settlementId: attach ? settlementId : null },
+    });
+    if (n.count === 0) throw new Error("That load can't be changed on this statement.");
+    await recalc(tx, settlementId);
+  });
+}
+
+/** DRAFT -> APPROVED (locked) -> PAID. Back to DRAFT only from APPROVED. */
+export async function setStatus(id: string, to: "DRAFT" | "APPROVED" | "PAID") {
+  await db().$transaction(async (tx) => {
+    const s = await tx.settlement.findUniqueOrThrow({ where: { id }, select: { status: true } });
+    const ok = (s.status === "DRAFT" && to === "APPROVED") || (s.status === "APPROVED" && (to === "PAID" || to === "DRAFT"));
+    if (!ok) throw new Error(`Can't move a ${s.status.toLowerCase()} statement to ${to.toLowerCase()}.`);
+    await tx.settlement.update({
+      where: { id },
+      data: { status: to, approvedAt: to === "APPROVED" ? new Date() : to === "DRAFT" ? null : undefined, paidAt: to === "PAID" ? new Date() : undefined },
+    });
+  });
+}
+
+export async function remove(id: string) {
+  await db().$transaction(async (tx) => {
+    await assertDraft(tx, id);
+    await tx.load.updateMany({ where: { settlementId: id }, data: { settlementId: null } });
+    await tx.settlement.delete({ where: { id } });
+  });
+}
+
+export async function driverOptions() {
+  const ds = await db().driver.findMany({ where: { active: true }, select: { id: true, name: true, payPeriod: true }, orderBy: { name: "asc" } });
+  return ds.map((d) => ({ id: d.id, label: d.name, period: d.payPeriod }));
+}

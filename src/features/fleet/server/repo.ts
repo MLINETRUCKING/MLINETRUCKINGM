@@ -60,7 +60,7 @@ const ORDER: Record<Entity, object> = {
 /** Drivers only ever see their own loads. */
 export async function list(entity: Entity, user: { id: string; role: Role }) {
   const where = entity === "load" && user.role === "DRIVER" ? { driver: { userId: user.id } } : {};
-  const rows = await delegate(entity).findMany({ where, orderBy: ORDER[entity], ...(entity === "load" ? { take: 500 } : {}) });
+  const rows = await delegate(entity).findMany({ where, orderBy: ORDER[entity], ...(entity === "load" ? { take: 2000 } : {}) });
   return rows.map((r) => toJson(entity, r));
 }
 

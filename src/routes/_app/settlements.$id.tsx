@@ -1,0 +1,233 @@
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, Printer, X } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { ADDS, kindLabel, LINE_KINDS } from "@/features/settlements/kinds";
+import { addLineFn, deleteSettlementFn, removeLineFn, setLoadFn, setStatusFn } from "@/features/settlements/settlements.functions";
+import { settlementQuery } from "@/features/settlements/settlements.query";
+
+import { money, STATUS_TONE } from "./settlements.index";
+
+export const Route = createFileRoute("/_app/settlements/$id")({
+  loader: ({ context, params }) => context.queryClient.ensureQueryData(settlementQuery(params.id)),
+  component: Statement,
+});
+
+const inputCls = "w-full rounded-[10px] border-0 bg-card px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ring";
+
+function Statement() {
+  const { id } = Route.useParams();
+  const { user } = Route.useRouteContext();
+  const { data: s } = useSuspenseQuery(settlementQuery(id));
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const office = user.role === "OWNER" || user.role === "OFFICE";
+  const draft = s.status === "DRAFT" && office;
+
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: ["settlements"] });
+    await qc.invalidateQueries({ queryKey: ["records", "load"] });
+  };
+  const run = <T,>(fn: (v: T) => Promise<unknown>) =>
+    useMutation({ mutationFn: fn, onSuccess: refresh, onError: (e) => toast.error(e instanceof Error ? e.message : "Something went wrong") });
+  const status = run((to: "DRAFT" | "APPROVED" | "PAID") => setStatusFn({ data: { id, to } }));
+  const load = run((v: { loadId: string; attach: boolean }) => setLoadFn({ data: { settlementId: id, ...v } }));
+  const removeLine = run((lineId: string) => removeLineFn({ data: { id: lineId } }));
+  const del = useMutation({
+    mutationFn: () => deleteSettlementFn({ data: { id } }),
+    onSuccess: async () => {
+      await refresh();
+      await navigate({ to: "/settlements" });
+    },
+  });
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-2">
+        <Link to="/settlements" className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" /> Settlements
+        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={() => window.print()} className="rounded-[10px] bg-card">
+            <Printer className="size-4" /> Print / PDF
+          </Button>
+          {office && s.status === "DRAFT" ? (
+            <>
+              <Button variant="ghost" className="rounded-[10px] text-destructive" onClick={() => del.mutate()}>
+                Delete draft
+              </Button>
+              <Button onClick={() => status.mutate("APPROVED")} className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80">
+                Approve & lock
+              </Button>
+            </>
+          ) : null}
+          {office && s.status === "APPROVED" ? (
+            <>
+              <Button variant="ghost" className="rounded-[10px] bg-card" onClick={() => status.mutate("DRAFT")}>
+                Unlock
+              </Button>
+              <Button onClick={() => status.mutate("PAID")} className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80">
+                Mark paid
+              </Button>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="glow rounded-[16px] bg-card p-6 print:bg-white">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="label">M-Line Link Operation · Settlement S-{s.number}</p>
+            <h1 className="display mt-2 text-[40px] leading-none">{s.driver}</h1>
+            <p className="mt-2 text-[13px] text-muted-foreground">
+              {s.periodStart} – {s.periodEnd}
+              {s.payDate ? ` · paid ${s.payDate}` : ""}
+            </p>
+            <p className="mt-1 text-[12px] text-muted-foreground">{s.terms}</p>
+          </div>
+          <span className={`rounded-full px-3 py-1 text-[12px] ${STATUS_TONE[s.status]}`}>{s.status.toLowerCase()}</span>
+        </div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-4">
+          {[
+            ["Gross", s.gross],
+            ["Driver pay", s.driverPay],
+            ["Deductions", s.deductions],
+            ["Net pay", s.net],
+          ].map(([l, v], i) => (
+            <div key={l} className={`rounded-[12px] p-4 ${i === 3 ? "bg-primary text-primary-foreground" : "bg-accent"}`}>
+              <p className="text-[12px] opacity-70">{l}</p>
+              <p className="display mt-1 text-[28px] leading-none">{money(v!)}</p>
+            </div>
+          ))}
+        </div>
+        {s.driverType === "OWNER_OPERATOR" ? <p className="mt-3 text-[12px] text-muted-foreground">Escrow held to date: {money(s.escrowHeld)}</p> : null}
+      </div>
+
+      <h2 className="mb-2 mt-8 text-[15px]">Loads</h2>
+      <div className="overflow-x-auto rounded-[16px] bg-card p-2">
+        <table className="w-full text-[13px]">
+          <thead>
+            <tr>
+              {["Load #", "Broker", "Lane", "Pickup", "Miles", "Load pay", ""].map((h, i) => (
+                <th key={i} className="label px-4 py-3 text-left font-normal">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {s.loads.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                  No loads on this statement.
+                </td>
+              </tr>
+            ) : (
+              s.loads.map((l) => (
+                <tr key={l.id} className="border-t border-border/70">
+                  <td className="px-4 py-2.5">{l.loadNumber}</td>
+                  <td className="px-4 py-2.5">{l.broker ?? "—"}</td>
+                  <td className="px-4 py-2.5">{l.lane ?? "—"}</td>
+                  <td className="px-4 py-2.5 tabular-nums">{l.pickupDate ?? "—"}</td>
+                  <td className="px-4 py-2.5 tabular-nums">{l.loadedMiles ?? "—"}</td>
+                  <td className="px-4 py-2.5 tabular-nums">{money(l.pay)}</td>
+                  <td className="no-print px-4 py-2.5 text-right">
+                    {draft ? (
+                      <button type="button" aria-label="Remove load" onClick={() => load.mutate({ loadId: l.id, attach: false })} className="text-muted-foreground hover:text-destructive">
+                        <X className="size-4" />
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+        {draft && s.candidates.length ? (
+          <div className="no-print border-t border-border/70 p-3">
+            <select className={inputCls} value="" onChange={(e) => e.target.value && load.mutate({ loadId: e.target.value, attach: true })}>
+              <option value="">+ Add another of this driver's unsettled loads…</option>
+              {s.candidates.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+      </div>
+
+      <h2 className="mb-2 mt-8 text-[15px]">Deductions and additions</h2>
+      <div className="overflow-x-auto rounded-[16px] bg-card p-2">
+        <table className="w-full text-[13px]">
+          <tbody>
+            {s.lines.length === 0 ? (
+              <tr>
+                <td className="px-4 py-8 text-center text-muted-foreground">None.</td>
+              </tr>
+            ) : (
+              s.lines.map((l) => (
+                <tr key={l.id} className="border-t border-border/70 first:border-0">
+                  <td className="px-4 py-2.5 tabular-nums">{l.date ?? ""}</td>
+                  <td className="px-4 py-2.5">{kindLabel(l.kind)}</td>
+                  <td className="px-4 py-2.5 text-muted-foreground">{l.description ?? ""}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">
+                    {ADDS.has(l.kind) ? "+" : "−"}
+                    {money(l.amount)}
+                  </td>
+                  <td className="no-print w-10 px-4 py-2.5 text-right">
+                    {draft ? (
+                      <button type="button" aria-label="Remove line" onClick={() => removeLine.mutate(l.id)} className="text-muted-foreground hover:text-destructive">
+                        <X className="size-4" />
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+        {draft ? <AddLine settlementId={id} onDone={refresh} /> : null}
+      </div>
+      {s.status !== "DRAFT" ? <p className="mt-4 text-[12px] text-muted-foreground">This statement is locked. Unlock it to make changes.</p> : null}
+    </div>
+  );
+}
+
+function AddLine({ settlementId, onDone }: { settlementId: string; onDone: () => Promise<void> }) {
+  const [v, setV] = useState({ kind: "FUEL", date: "", description: "", amount: "" });
+  const add = useMutation({
+    mutationFn: () => addLineFn({ data: { settlementId, kind: v.kind, date: v.date || null, description: v.description || null, amount: Number(v.amount) } }),
+    onSuccess: async () => {
+      setV({ ...v, description: "", amount: "" });
+      await onDone();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not add"),
+  });
+  return (
+    <form
+      className="no-print grid gap-2 border-t border-border/70 p-3 sm:grid-cols-[1.2fr_1fr_1.6fr_1fr_auto]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        add.mutate();
+      }}
+    >
+      <select aria-label="Type" className={inputCls} value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value })}>
+        {LINE_KINDS.map(([k, l]) => (
+          <option key={k} value={k}>
+            {l}
+          </option>
+        ))}
+      </select>
+      <input aria-label="Date" type="date" className={inputCls} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />
+      <input aria-label="Description" placeholder="Description" className={inputCls} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} />
+      <input aria-label="Amount" required type="number" step="0.01" min="0.01" placeholder="Amount" className={inputCls} value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />
+      <Button type="submit" disabled={add.isPending} className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80">
+        Add
+      </Button>
+    </form>
+  );
+}
