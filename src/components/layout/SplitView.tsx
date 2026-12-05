@@ -2,6 +2,8 @@ import { GripVertical, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
+import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+
 /**
  * List on the left, selected item on the right, with a draggable divider.
  * Widths are remembered per page (localStorage). On small screens the detail stacks under the list.
@@ -41,9 +43,17 @@ export function SplitView({ id, left, right, title, onClose }: { id: string; lef
           </Panel>
         </PanelGroup>
       </div>
-      <div className="space-y-3 lg:hidden">
+      <div className="lg:hidden">
         {left}
-        {right ? detail : null}
+        {/* Phones: the selected item slides up in a drawer. */}
+        <Drawer open={right !== null} onOpenChange={(o) => !o && onClose?.()}>
+          <DrawerContent className="max-h-[90vh] border-0 bg-background">
+            <div className="overflow-y-auto px-4 pb-6 pt-2">
+              <DrawerTitle className="display mb-4 text-[24px] font-light">{title}</DrawerTitle>
+              {right}
+            </div>
+          </DrawerContent>
+        </Drawer>
       </div>
     </>
   );
