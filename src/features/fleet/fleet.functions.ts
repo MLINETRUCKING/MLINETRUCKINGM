@@ -1,19 +1,22 @@
 import { createServerFn } from "@tanstack/react-start";
 
-import { requireRole } from "@/features/auth/access.middleware";
+import { AccessError, requireRole, requireUser } from "@/features/auth/access.middleware";
 
-import type { Entity } from "./fields";
+import { FIELDS, type Entity, type Rel } from "./fields";
 import { listInput, recordInput, saveInput } from "./schemas";
 import * as repo from "./server/repo";
 
-/** Drivers and fleet are office records: owner, office and (read-only) accountant. */
+/** Office records (drivers, fleet, brokers): owner, office, accountant. Loads: everyone, drivers only their own. */
 export const listRecordsFn = createServerFn({ method: "GET" })
-  .middleware([requireRole("OWNER", "OFFICE", "ACCOUNTANT")])
+  .middleware([requireUser])
   .validator((d: unknown) => listInput.parse(d))
-  .handler(async ({ data }) => ({
-    rows: await repo.list(data.entity),
-    trucks: data.entity === "driver" ? await repo.truckOptions() : [],
-  }));
+  .handler(async ({ data, context }) => {
+    if (context.user.role === "DRIVER" && data.entity !== "load") throw new AccessError("You don't have access to that.");
+    const rels = new Set(FIELDS[data.entity].flatMap((f) => (f.rel ? [f.rel] : [])));
+    const all = rels.size ? await repo.options() : null;
+    const options = Object.fromEntries([...rels].map((r) => [r, all![r as Rel]]));
+    return { rows: await repo.list(data.entity, context.user), options };
+  });
 
 export const saveRecordFn = createServerFn({ method: "POST" })
   .middleware([requireRole("OWNER", "OFFICE")])

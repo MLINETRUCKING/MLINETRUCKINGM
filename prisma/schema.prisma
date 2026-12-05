@@ -184,6 +184,7 @@ model Driver {
   truck          Truck?     @relation("AssignedTruck", fields: [truckId], references: [id], onDelete: SetNull)
   ownedTrucks    Truck[]    @relation("TruckOwner")
   compliance     ComplianceItem[]
+  loads          Load[]
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
@@ -209,6 +210,7 @@ model Truck {
   notes               String?
   drivers             Driver[]   @relation("AssignedTruck")
   compliance          ComplianceItem[]
+  loads               Load[]
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 
@@ -230,6 +232,7 @@ model Trailer {
   registrationExpires DateTime?   @db.Date
   notes               String?
   compliance          ComplianceItem[]
+  loads               Load[]
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
 
@@ -286,5 +289,71 @@ model Document {
 
   @@index([itemId])
   @@map("document")
+  @@schema("app")
+}
+
+// ————— Phase 3: loads —————
+
+enum LoadStatus {
+  BOOKED
+  IN_TRANSIT
+  DELIVERED
+  INVOICED
+  PAID
+  CANCELLED
+
+  @@schema("app")
+}
+
+model Broker {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  mc        String?  @unique
+  dot       String?
+  phone     String?
+  email     String?
+  /// Red flag: fraud, double brokering or non-payment.
+  doNotUse  Boolean  @default(false)
+  notes     String?
+  loads     Load[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("broker")
+  @@schema("app")
+}
+
+model Load {
+  id            String     @id @default(uuid()) @db.Uuid
+  loadNumber    String
+  poNumber      String?
+  brokerId      String?    @db.Uuid
+  broker        Broker?    @relation(fields: [brokerId], references: [id], onDelete: SetNull)
+  driverId      String?    @db.Uuid
+  driver        Driver?    @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  truckId       String?    @db.Uuid
+  truck         Truck?     @relation(fields: [truckId], references: [id], onDelete: SetNull)
+  trailerId     String?    @db.Uuid
+  trailer       Trailer?   @relation(fields: [trailerId], references: [id], onDelete: SetNull)
+  bookedBy      String?
+  lane          String?
+  pickupDate    DateTime?  @db.Date
+  deliveryDate  DateTime?  @db.Date
+  rate          Decimal    @default(0) @db.Decimal(12, 2)
+  detention     Decimal?   @db.Decimal(12, 2)
+  extras        Decimal?   @db.Decimal(12, 2)
+  loadedMiles   Int?
+  deadheadMiles Int?
+  status        LoadStatus @default(BOOKED)
+  invoicedOn    DateTime?  @db.Date
+  paidOn        DateTime?  @db.Date
+  notes         String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([driverId])
+  @@index([status])
+  @@index([pickupDate])
+  @@map("load")
   @@schema("app")
 }

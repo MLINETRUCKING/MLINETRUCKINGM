@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { FIELDS, type Entity, type Field } from "./fields";
+import { ENTITIES, FIELDS, type Entity, type Field } from "./fields";
 
 const blank = (v: unknown) => (v === "" || v === undefined ? null : v);
 
@@ -16,7 +16,7 @@ function fieldSchema(f: Field): z.ZodTypeAny {
     case "select":
       s = z.preprocess(blank, z.enum(f.options!.map((o) => o[0]) as [string, ...string[]]).nullable());
       break;
-    case "truck":
+    case "rel":
       s = z.preprocess(blank, z.string().uuid().nullable());
       break;
     default:
@@ -31,5 +31,5 @@ export const recordInput = (entity: Entity) =>
     data: z.object(Object.fromEntries(FIELDS[entity].map((f) => [f.name, fieldSchema(f)]))),
   });
 
-export const saveInput = z.object({ entity: z.enum(["driver", "truck", "trailer"]), id: z.string().uuid().optional(), data: z.record(z.unknown()) });
-export const listInput = z.object({ entity: z.enum(["driver", "truck", "trailer"]) });
+export const saveInput = z.object({ entity: z.enum(ENTITIES), id: z.string().uuid().optional(), data: z.record(z.unknown()) });
+export const listInput = z.object({ entity: z.enum(ENTITIES) });

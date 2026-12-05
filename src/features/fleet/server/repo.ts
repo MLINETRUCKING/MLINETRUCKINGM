@@ -1,4 +1,5 @@
 import { db } from "@/lib/db.server";
+import type { Role } from "@/features/auth/roles";
 
 import { FIELDS, type Entity } from "../fields";
 
@@ -10,8 +11,8 @@ function toDb(entity: Entity, data: Row) {
   for (const f of FIELDS[entity]) {
     const v = data[f.name];
     if (f.kind === "date") out[f.name] = v ? new Date(`${v}T00:00:00Z`) : null;
-    else if (entity === "driver" && f.name === "active") out[f.name] = v !== "false";
-    else if (f.kind === "number" && (f.name === "year" || f.name === "payTriggerDays")) out[f.name] = v == null ? null : Math.round(v as number);
+    else if ((entity === "driver" && f.name === "active") || f.name === "doNotUse") out[f.name] = f.name === "active" ? v !== "false" : v === "true";
+    else if (f.kind === "number" && ["year", "payTriggerDays", "loadedMiles", "deadheadMiles"].includes(f.name)) out[f.name] = v == null ? null : Math.round(v as number);
     else out[f.name] = v ?? null;
   }
   // enums and required numbers must not be null: let the column default apply instead
@@ -30,22 +31,36 @@ function toJson(entity: Entity, row: Row): Record<string, Json> {
     else if (typeof v === "boolean") out[f.name] = String(v);
     else out[f.name] = (v as Json) ?? null;
   }
-  if (entity === "driver") out.truckUnit = (row.truck as { unit?: string } | null)?.unit ?? null;
+  if (entity === "load") {
+    const loaded = Number(out.loadedMiles) || 0;
+    const dh = Number(out.deadheadMiles) || 0;
+    const total = loaded + dh;
+    const pay = (Number(out.rate) || 0) + (Number(out.detention) || 0) + (Number(out.extras) || 0);
+    out.ratePerMile = total ? (pay / total).toFixed(2) : null;
+    out.deadheadPct = total ? `${Math.round((dh / total) * 100)}%` : null;
+  }
   return out;
 }
 
 const delegate = (entity: Entity) =>
-  ({ driver: db().driver, truck: db().truck, trailer: db().trailer })[entity] as unknown as {
+  ({ driver: db().driver, truck: db().truck, trailer: db().trailer, broker: db().broker, load: db().load })[entity] as unknown as {
     findMany(a: object): Promise<Row[]>;
     create(a: object): Promise<Row>;
     update(a: object): Promise<Row>;
   };
 
-export async function list(entity: Entity) {
-  const rows = await delegate(entity).findMany({
-    orderBy: entity === "driver" ? { name: "asc" } : { unit: "asc" },
-    ...(entity === "driver" ? { include: { truck: { select: { unit: true } } } } : {}),
-  });
+const ORDER: Record<Entity, object> = {
+  driver: { name: "asc" },
+  truck: { unit: "asc" },
+  trailer: { unit: "asc" },
+  broker: { name: "asc" },
+  load: [{ pickupDate: "desc" }, { createdAt: "desc" }],
+};
+
+/** Drivers only ever see their own loads. */
+export async function list(entity: Entity, user: { id: string; role: Role }) {
+  const where = entity === "load" && user.role === "DRIVER" ? { driver: { userId: user.id } } : {};
+  const rows = await delegate(entity).findMany({ where, orderBy: ORDER[entity], ...(entity === "load" ? { take: 500 } : {}) });
   return rows.map((r) => toJson(entity, r));
 }
 
@@ -55,6 +70,18 @@ export async function save(entity: Entity, id: string | undefined, data: Row) {
   return row.id as string;
 }
 
-export async function truckOptions() {
-  return db().truck.findMany({ where: { status: { not: "INACTIVE" } }, select: { id: true, unit: true }, orderBy: { unit: "asc" } });
+/** Pick lists for relation fields, one query each. */
+export async function options() {
+  const [driver, truck, trailer, broker] = await Promise.all([
+    db().driver.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db().truck.findMany({ select: { id: true, unit: true }, orderBy: { unit: "asc" } }),
+    db().trailer.findMany({ select: { id: true, unit: true }, orderBy: { unit: "asc" } }),
+    db().broker.findMany({ select: { id: true, name: true, doNotUse: true }, orderBy: { name: "asc" } }),
+  ]);
+  return {
+    driver: driver.map((d) => ({ id: d.id, label: d.name })),
+    truck: truck.map((t) => ({ id: t.id, label: t.unit })),
+    trailer: trailer.map((t) => ({ id: t.id, label: t.unit })),
+    broker: broker.map((b) => ({ id: b.id, label: b.doNotUse ? `⚠ ${b.name} (do not use)` : b.name })),
+  };
 }

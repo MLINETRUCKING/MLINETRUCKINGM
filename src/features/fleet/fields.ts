@@ -2,13 +2,16 @@
  * One field list per record type drives the zod schema, the form and the table,
  * so adding a field means editing one line.
  */
-export type FieldKind = "text" | "date" | "number" | "select" | "textarea" | "truck";
+export type FieldKind = "text" | "date" | "number" | "select" | "textarea" | "rel";
+export type Rel = "driver" | "truck" | "trailer" | "broker";
 export interface Field {
   name: string;
   label: string;
   kind: FieldKind;
   required?: boolean;
   options?: readonly (readonly [string, string])[];
+  /** For kind "rel": which record list to pick from. */
+  rel?: Rel;
   /** Shown in the list table. */
   column?: boolean;
   /** Form section heading. */
@@ -28,7 +31,7 @@ export const DRIVER_FIELDS: Field[] = [
   { name: "email", label: "Email", kind: "text", group: "Profile" },
   { name: "address", label: "Address", kind: "text", group: "Profile" },
   { name: "hiredOn", label: "Hired on", kind: "date", group: "Profile" },
-  { name: "truckId", label: "Assigned truck", kind: "truck", column: true, group: "Profile" },
+  { name: "truckId", label: "Assigned truck", kind: "rel", rel: "truck", column: true, group: "Profile" },
   { name: "cdlNumber", label: "CDL number", kind: "text", group: "License" },
   { name: "cdlState", label: "CDL state", kind: "text", group: "License" },
   { name: "cdlClass", label: "CDL class", kind: "select", options: [["A", "A"], ["B", "B"], ["C", "C"]], group: "License" },
@@ -72,8 +75,48 @@ export const TRAILER_FIELDS: Field[] = [
   { name: "notes", label: "Notes", kind: "textarea", group: "Notes" },
 ];
 
-export const FIELDS = { driver: DRIVER_FIELDS, truck: TRUCK_FIELDS, trailer: TRAILER_FIELDS } as const;
-export type Entity = keyof typeof FIELDS;
+export const BROKER_FIELDS: Field[] = [
+  { name: "name", label: "Broker / customer", kind: "text", required: true, column: true, group: "Broker" },
+  { name: "mc", label: "MC #", kind: "text", column: true, group: "Broker" },
+  { name: "dot", label: "DOT #", kind: "text", group: "Broker" },
+  { name: "phone", label: "Phone", kind: "text", column: true, group: "Broker" },
+  { name: "email", label: "Email", kind: "text", group: "Broker" },
+  { name: "doNotUse", label: "Do not use", kind: "select", options: [["false", "OK to book"], ["true", "Do not use"]], column: true, group: "Broker" },
+  { name: "notes", label: "Notes (payment history, issues)", kind: "textarea", group: "Notes" },
+];
+
+export const LOAD_STATUS = [["BOOKED", "Booked"], ["IN_TRANSIT", "In transit"], ["DELIVERED", "Delivered"], ["INVOICED", "Invoiced"], ["PAID", "Paid"], ["CANCELLED", "Cancelled"]] as const;
+
+export const LOAD_FIELDS: Field[] = [
+  { name: "loadNumber", label: "Load #", kind: "text", required: true, column: true, group: "Load" },
+  { name: "poNumber", label: "PO #", kind: "text", group: "Load" },
+  { name: "brokerId", label: "Broker", kind: "rel", rel: "broker", column: true, group: "Load" },
+  { name: "bookedBy", label: "Booked by", kind: "text", group: "Load" },
+  { name: "lane", label: "Lane (e.g. IN-NC)", kind: "text", column: true, group: "Load" },
+  { name: "pickupDate", label: "Pickup", kind: "date", column: true, group: "Load" },
+  { name: "deliveryDate", label: "Delivery", kind: "date", group: "Load" },
+  { name: "driverId", label: "Driver", kind: "rel", rel: "driver", column: true, group: "Assignment" },
+  { name: "truckId", label: "Truck", kind: "rel", rel: "truck", group: "Assignment" },
+  { name: "trailerId", label: "Trailer", kind: "rel", rel: "trailer", group: "Assignment" },
+  { name: "rate", label: "Rate ($)", kind: "number", required: true, column: true, group: "Money & miles" },
+  { name: "detention", label: "Detention ($)", kind: "number", group: "Money & miles" },
+  { name: "extras", label: "Extras: lumper, layover, TONU ($)", kind: "number", group: "Money & miles" },
+  { name: "loadedMiles", label: "Loaded miles", kind: "number", group: "Money & miles" },
+  { name: "deadheadMiles", label: "Deadhead (empty) miles", kind: "number", group: "Money & miles" },
+  { name: "status", label: "Status", kind: "select", options: LOAD_STATUS, column: true, group: "Billing" },
+  { name: "invoicedOn", label: "Invoiced on", kind: "date", group: "Billing" },
+  { name: "paidOn", label: "Paid / funded on", kind: "date", group: "Billing" },
+  { name: "notes", label: "Notes", kind: "textarea", group: "Notes" },
+];
+
+/** Extra read-only columns worked out on the server. */
+export const COMPUTED: Partial<Record<Entity, readonly (readonly [string, string])[]>> = {
+  load: [["ratePerMile", "$/mile"], ["deadheadPct", "Deadhead %"]],
+};
+
+export const FIELDS = { driver: DRIVER_FIELDS, truck: TRUCK_FIELDS, trailer: TRAILER_FIELDS, broker: BROKER_FIELDS, load: LOAD_FIELDS } as const;
+export type Entity = "driver" | "truck" | "trailer" | "broker" | "load";
+export const ENTITIES = ["driver", "truck", "trailer", "broker", "load"] as const;
 
 /** Starting values for a new record. Company drivers: 25% weekly. Owner-operators: 90% (10% company cut), every two weeks. */
 export function defaults(entity: Entity, values: Record<string, string> = {}): Record<string, string> {
@@ -82,5 +125,7 @@ export function defaults(entity: Entity, values: Record<string, string> = {}): R
     return { type: "COMPANY", active: "true", payType: "PERCENT", payTrigger: "CUSTOMER_PAID", ...values, payRate: oo ? "90" : "25", payPeriod: oo ? "BIWEEKLY" : "WEEKLY" };
   }
   if (entity === "truck") return { ownership: "COMPANY", status: "ACTIVE" };
-  return { type: "DRY_VAN", ownership: "COMPANY", status: "ACTIVE" };
+  if (entity === "trailer") return { type: "DRY_VAN", ownership: "COMPANY", status: "ACTIVE" };
+  if (entity === "broker") return { doNotUse: "false" };
+  return { status: "BOOKED", pickupDate: new Date().toISOString().slice(0, 10) };
 }

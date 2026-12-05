@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { canWrite, type Role } from "@/features/auth/roles";
 
-import { defaults, FIELDS, type Entity, type Field } from "../fields";
+import { COMPUTED, defaults, FIELDS, type Entity, type Field } from "../fields";
 import { saveRecordFn } from "../fleet.functions";
 import { recordsQuery } from "../fleet.query";
 
@@ -18,7 +18,11 @@ const TITLES: Record<Entity, [string, string]> = {
   driver: ["Drivers", "driver"],
   truck: ["Trucks", "truck"],
   trailer: ["Trailers", "trailer"],
+  broker: ["Brokers", "broker"],
+  load: ["Loads", "load"],
 };
+
+type Options = Record<string, { id: string; label: string }[]>;
 
 /** Days until a date (negative = past). */
 function daysUntil(v: unknown) {
@@ -26,10 +30,10 @@ function daysUntil(v: unknown) {
   return Math.round((Date.parse(v) - Date.now()) / 86_400_000);
 }
 
-function Cell({ f, row, trucks }: { f: Field; row: Row; trucks: { id: string; unit: string }[] }) {
+function Cell({ f, row, options }: { f: Field; row: Row; options: Options }) {
   const v = row[f.name];
   if (v == null || v === "") return <span className="text-faint">—</span>;
-  if (f.kind === "truck") return <>{trucks.find((t) => t.id === v)?.unit ?? String(row.truckUnit ?? "—")}</>;
+  if (f.kind === "rel") return <>{options[f.rel!]?.find((o) => o.id === v)?.label ?? "—"}</>;
   if (f.kind === "select") return <>{f.options?.find((o) => o[0] === v)?.[1] ?? String(v)}</>;
   if (f.kind === "date") {
     const d = daysUntil(v);
@@ -43,8 +47,9 @@ export function RecordsPage({ entity, role, tabs }: { entity: Entity; role: Role
   const { data } = useSuspenseQuery(recordsQuery(entity));
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const cols = FIELDS[entity].filter((f) => f.column);
+  const extra = COMPUTED[entity] ?? [];
   const [title, noun] = TITLES[entity];
-  const writer = canWrite(role);
+  const writer = canWrite(role) && role !== "DRIVER";
 
   return (
     <>
@@ -69,12 +74,17 @@ export function RecordsPage({ entity, role, tabs }: { entity: Entity; role: Role
                   {c.label}
                 </th>
               ))}
+              {extra.map(([k, l]) => (
+                <th key={k} className="label px-4 py-3 text-left font-normal">
+                  {l}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
             {data.rows.length === 0 ? (
               <tr>
-                <td colSpan={cols.length} className="px-4 py-12 text-center text-muted-foreground">
+                <td colSpan={cols.length + extra.length} className="px-4 py-12 text-center text-muted-foreground">
                   No {noun}s yet.{writer ? ` Add the first one with “New ${noun}”.` : ""}
                 </td>
               </tr>
@@ -87,7 +97,12 @@ export function RecordsPage({ entity, role, tabs }: { entity: Entity; role: Role
                 >
                   {cols.map((c) => (
                     <td key={c.name} className="px-4 py-3">
-                      <Cell f={c} row={r} trucks={data.trucks} />
+                      <Cell f={c} row={r} options={data.options as Options} />
+                    </td>
+                  ))}
+                  {extra.map(([k]) => (
+                    <td key={k} className="px-4 py-3 tabular-nums text-muted-foreground">
+                      {r[k] == null ? "—" : String(r[k])}
                     </td>
                   ))}
                 </tr>
@@ -102,7 +117,7 @@ export function RecordsPage({ entity, role, tabs }: { entity: Entity; role: Role
             <DialogTitle className="display text-[28px]">{editing === "new" ? `New ${noun}` : `Edit ${noun}`}</DialogTitle>
           </DialogHeader>
           {editing !== null ? (
-            <RecordForm entity={entity} row={editing === "new" ? null : editing} trucks={data.trucks} onDone={() => setEditing(null)} />
+            <RecordForm entity={entity} row={editing === "new" ? null : editing} options={data.options as Options} onDone={() => setEditing(null)} />
           ) : null}
         </DialogContent>
       </Dialog>
@@ -112,7 +127,7 @@ export function RecordsPage({ entity, role, tabs }: { entity: Entity; role: Role
 
 const inputCls = "w-full rounded-[10px] border-0 bg-card px-3 py-2 text-[14px] outline-none focus:ring-2 focus:ring-ring";
 
-function RecordForm({ entity, row, trucks, onDone }: { entity: Entity; row: Row | null; trucks: { id: string; unit: string }[]; onDone: () => void }) {
+function RecordForm({ entity, row, options, onDone }: { entity: Entity; row: Row | null; options: Options; onDone: () => void }) {
   const qc = useQueryClient();
   const fields = FIELDS[entity];
   const [values, setValues] = useState<Record<string, string>>(() => {
@@ -153,10 +168,10 @@ function RecordForm({ entity, row, trucks, onDone }: { entity: Entity; row: Row 
                     {f.label}
                     {f.required ? " *" : ""}
                   </span>
-                  {f.kind === "select" || f.kind === "truck" ? (
+                  {f.kind === "select" || f.kind === "rel" ? (
                     <select className={inputCls} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)}>
-                      {f.kind === "truck" || !f.required ? <option value="">—</option> : null}
-                      {(f.kind === "truck" ? trucks.map((t) => [t.id, t.unit] as const) : f.options!).map(([v, l]) => (
+                      {f.kind === "rel" || !f.required ? <option value="">—</option> : null}
+                      {(f.kind === "rel" ? (options[f.rel!] ?? []).map((o) => [o.id, o.label] as const) : f.options!).map(([v, l]) => (
                         <option key={v} value={v}>
                           {l}
                         </option>
