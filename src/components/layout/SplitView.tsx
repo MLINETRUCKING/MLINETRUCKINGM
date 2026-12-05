@@ -1,5 +1,5 @@
 import { GripVertical, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
@@ -8,6 +8,21 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
  * List on the left, selected item on the right, with a draggable divider.
  * Widths are remembered per page (localStorage). On small screens the detail stacks under the list.
  */
+const PHONE = "(max-width: 767px)";
+
+/** True only on phone-width screens; false during SSR so desktop never mounts the drawer. */
+function useIsPhone() {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia(PHONE);
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
+
 export function SplitView({
   id,
   left,
@@ -21,6 +36,7 @@ export function SplitView({
   title?: ReactNode;
   onClose?: () => void;
 }) {
+  const isPhone = useIsPhone();
   const detail = (
     <div className="h-full overflow-y-auto rounded-[16px] bg-card p-5">
       {right ? (
@@ -50,7 +66,7 @@ export function SplitView({
   return (
     <>
       {/* Desktop: both panels fill the screen height and scroll on their own. */}
-      <div className="hidden h-[calc(100vh-11rem)] min-h-[420px] lg:block">
+      <div className="hidden h-[calc(100vh-11rem)] min-h-[420px] md:block">
         {right === null ? (
           <div className="h-full overflow-y-auto rounded-[16px]">{left}</div>
         ) : (
@@ -67,10 +83,10 @@ export function SplitView({
           </PanelGroup>
         )}
       </div>
-      <div className="lg:hidden">
+      <div className="md:hidden">
         {left}
         {/* Phones: the selected item slides up in a drawer. */}
-        <Drawer open={right !== null} onOpenChange={(o) => !o && onClose?.()}>
+        <Drawer open={isPhone && right !== null} onOpenChange={(o) => !o && onClose?.()}>
           <DrawerContent className="max-h-[90vh] border-0 bg-background">
             <div className="overflow-y-auto px-4 pb-6 pt-2">
               <DrawerTitle className="display mb-4 text-[24px] font-light">
