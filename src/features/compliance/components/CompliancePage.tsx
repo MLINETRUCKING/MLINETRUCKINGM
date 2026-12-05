@@ -1,18 +1,29 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import { FileText, Plus, Upload } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { PageTitle } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SplitView } from "@/components/layout/SplitView";
 import { canWrite, type Role } from "@/features/auth/roles";
 
-import { deleteItemFn, renewFieldFn, saveItemFn, uploadFn } from "../compliance.functions";
+import {
+  deleteItemFn,
+  renewFieldFn,
+  saveItemFn,
+  uploadFn,
+} from "../compliance.functions";
 import { complianceQuery } from "../compliance.query";
 import { KINDS, urgency, type Subject } from "../kinds";
 
-type Data = Awaited<ReturnType<ReturnType<typeof complianceQuery>["queryFn"] & {}>>;
+type Data = Awaited<
+  ReturnType<ReturnType<typeof complianceQuery>["queryFn"] & {}>
+>;
 type Entry = Data["entries"][number];
 
 const FILTERS = [
@@ -35,7 +46,8 @@ export function dueText(days: number) {
   return `In ${days} day${days === 1 ? "" : "s"}`;
 }
 
-const inputCls = "w-full rounded-[10px] border-0 bg-card px-3 py-2 text-[14px] outline-none focus:ring-2 focus:ring-ring";
+const inputCls =
+  "w-full rounded-[10px] border-0 bg-card px-3 py-2 text-[14px] outline-none focus:ring-2 focus:ring-ring";
 
 export function CompliancePage({ role }: { role: Role }) {
   const { data } = useSuspenseQuery(complianceQuery());
@@ -47,7 +59,10 @@ export function CompliancePage({ role }: { role: Role }) {
     week: data.entries.filter((e) => urgency(e.days) === "week").length,
     month: data.entries.filter((e) => urgency(e.days) === "month").length,
   };
-  const rows = filter === "all" ? data.entries : data.entries.filter((e) => urgency(e.days) === filter);
+  const rows =
+    filter === "all"
+      ? data.entries
+      : data.entries.filter((e) => urgency(e.days) === filter);
 
   return (
     <>
@@ -56,7 +71,10 @@ export function CompliancePage({ role }: { role: Role }) {
         note="Every expiring document and filing, soonest first."
         action={
           writer ? (
-            <Button onClick={() => setEditing("new")} className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80">
+            <Button
+              onClick={() => setEditing("new")}
+              className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80"
+            >
               Track item <Plus className="size-4" />
             </Button>
           ) : null
@@ -64,16 +82,31 @@ export function CompliancePage({ role }: { role: Role }) {
       />
 
       <div className="mb-3 grid gap-3 lg:grid-cols-[1.1fr_2fr]">
-        <section className={`rounded-[16px] p-6 ${data.notCleared.length ? "glow bg-card" : "bg-card"}`}>
+        <section
+          className={`rounded-[16px] p-6 ${data.notCleared.length ? "glow bg-card" : "bg-card"}`}
+        >
           <p className="text-[15px]">Not cleared to drive</p>
           {data.notCleared.length === 0 ? (
-            <p className="mt-6 text-[13px] text-muted-foreground">Every active driver is clear.</p>
+            <p className="mt-6 text-[13px] text-muted-foreground">
+              Every active driver is clear.
+            </p>
           ) : (
             <ul className="mt-4 space-y-2">
               {data.notCleared.map((d) => (
-                <li key={d.id} className="rounded-[10px] bg-accent px-3 py-2 text-[13px]">
+                <li
+                  key={d.id}
+                  className="rounded-[10px] bg-accent px-3 py-2 text-[13px]"
+                >
                   <span className="font-medium">{d.name}</span>
-                  <span className="text-muted-foreground"> · {d.reasons.map((r) => (r.startsWith("Onboarding") ? r : `${r} expired`)).join(", ")}</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    ·{" "}
+                    {d.reasons
+                      .map((r) =>
+                        r.startsWith("Onboarding") ? r : `${r} expired`,
+                      )
+                      .join(", ")}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -87,8 +120,12 @@ export function CompliancePage({ role }: { role: Role }) {
               onClick={() => setFilter(k)}
               className={`flex min-h-[130px] flex-col justify-between rounded-[16px] p-5 text-left ${filter === k ? "bg-secondary" : "bg-card"}`}
             >
-              <span className="text-[15px]">{FILTERS.find((f) => f[0] === k)![1]}</span>
-              <span className="display text-[44px] leading-none">{counts[k]}</span>
+              <span className="text-[15px]">
+                {FILTERS.find((f) => f[0] === k)![1]}
+              </span>
+              <span className="display text-[44px] leading-none">
+                {counts[k]}
+              </span>
             </button>
           ))}
         </div>
@@ -107,60 +144,104 @@ export function CompliancePage({ role }: { role: Role }) {
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-[16px] bg-card p-2">
-        <table className="w-full text-[13px]">
-          <thead>
-            <tr>
-              {["Who", "What", "Due", "", "Documents"].map((h, i) => (
-                <th key={i} className="label px-4 py-3 text-left font-normal">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">
-                  Nothing here. Dates from driver, truck and trailer profiles show up automatically.
-                </td>
-              </tr>
-            ) : (
-              rows.map((e) => (
-                <tr key={e.key} onClick={writer ? () => setEditing(e) : undefined} className={`border-t border-border/70 ${writer ? "cursor-pointer hover:bg-accent/60" : ""}`}>
-                  <td className="px-4 py-3">{e.subjectName}</td>
-                  <td className="px-4 py-3">{e.label}</td>
-                  <td className="px-4 py-3 tabular-nums">{e.dueDate}</td>
-                  <td className="px-4 py-3">
-                    <span className={`rounded-full px-2 py-0.5 ${TONE[urgency(e.days)]}`}>{dueText(e.days)}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {e.docs.map((d) => (
-                      <a key={d.id} href={`/api/documents/${d.id}`} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()} className="mr-2 inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
-                        <FileText className="size-3.5" /> {d.name}
-                      </a>
-                    ))}
-                  </td>
+      <SplitView
+        id="compliance"
+        left={
+          <div className="overflow-x-auto rounded-[16px] bg-card p-2">
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr>
+                  {["Who", "What", "Due", "", "Documents"].map((h, i) => (
+                    <th
+                      key={i}
+                      className="label px-4 py-3 text-left font-normal"
+                    >
+                      {h}
+                    </th>
+                  ))}
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="rounded-[16px] border-0 bg-background sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="display text-[28px]">{editing === "new" ? "Track an item" : editing ? `${editing.label} · ${editing.subjectName}` : ""}</DialogTitle>
-          </DialogHeader>
-          {editing !== null ? <ItemForm entry={editing === "new" ? null : editing} options={data.options} onDone={() => setEditing(null)} /> : null}
-        </DialogContent>
-      </Dialog>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="px-4 py-12 text-center text-muted-foreground"
+                    >
+                      Nothing here. Dates from driver, truck and trailer
+                      profiles show up automatically.
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((e) => (
+                    <tr
+                      key={e.key}
+                      onClick={writer ? () => setEditing(e) : undefined}
+                      className={`border-t border-border/70 ${writer ? "cursor-pointer hover:bg-accent/60" : ""} ${editing !== "new" && editing?.key === e.key ? "bg-secondary" : ""}`}
+                    >
+                      <td className="px-4 py-3">{e.subjectName}</td>
+                      <td className="px-4 py-3">{e.label}</td>
+                      <td className="px-4 py-3 tabular-nums">{e.dueDate}</td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`rounded-full px-2 py-0.5 ${TONE[urgency(e.days)]}`}
+                        >
+                          {dueText(e.days)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        {e.docs.map((d) => (
+                          <a
+                            key={d.id}
+                            href={`/api/documents/${d.id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(ev) => ev.stopPropagation()}
+                            className="mr-2 inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                          >
+                            <FileText className="size-3.5" /> {d.name}
+                          </a>
+                        ))}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        }
+        title={
+          editing === "new"
+            ? "Track an item"
+            : editing
+              ? `${editing.label} · ${editing.subjectName}`
+              : undefined
+        }
+        onClose={() => setEditing(null)}
+        right={
+          editing !== null ? (
+            <ItemForm
+              key={editing === "new" ? "new" : editing.key}
+              entry={editing === "new" ? null : editing}
+              options={data.options}
+              onDone={() => setEditing(null)}
+            />
+          ) : null
+        }
+      />
     </>
   );
 }
 
-function ItemForm({ entry, options, onDone }: { entry: Entry | null; options: Data["options"]; onDone: () => void }) {
+function ItemForm({
+  entry,
+  options,
+  onDone,
+}: {
+  entry: Entry | null;
+  options: Data["options"];
+  onDone: () => void;
+}) {
   const qc = useQueryClient();
   const isField = entry !== null && entry.itemId === null;
   const [subject, setSubject] = useState<Subject>(entry?.subject ?? "DRIVER");
@@ -176,15 +257,32 @@ function ItemForm({ entry, options, onDone }: { entry: Entry | null; options: Da
     toast.success(msg);
     onDone();
   };
-  const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Something went wrong");
+  const fail = (e: unknown) =>
+    toast.error(e instanceof Error ? e.message : "Something went wrong");
 
   const save = useMutation({
     mutationFn: async () => {
       if (isField) {
-        await renewFieldFn({ data: { subject: entry!.subject as "DRIVER" | "TRUCK" | "TRAILER", id: entry!.subjectId!, kind: entry!.kind, dueDate } });
+        await renewFieldFn({
+          data: {
+            subject: entry!.subject as "DRIVER" | "TRUCK" | "TRAILER",
+            id: entry!.subjectId!,
+            kind: entry!.kind,
+            dueDate,
+          },
+        });
         return;
       }
-      const { id } = await saveItemFn({ data: { id: entry?.itemId ?? undefined, subject, subjectId: subject === "COMPANY" ? null : subjectId || null, kind, dueDate, notes: notes || null } });
+      const { id } = await saveItemFn({
+        data: {
+          id: entry?.itemId ?? undefined,
+          subject,
+          subjectId: subject === "COMPANY" ? null : subjectId || null,
+          kind,
+          dueDate,
+          notes: notes || null,
+        },
+      });
       if (file) {
         const fd = new FormData();
         fd.set("itemId", id);
@@ -195,7 +293,11 @@ function ItemForm({ entry, options, onDone }: { entry: Entry | null; options: Da
     onSuccess: () => done("Saved"),
     onError: fail,
   });
-  const remove = useMutation({ mutationFn: () => deleteItemFn({ data: { id: entry!.itemId! } }), onSuccess: () => done("Removed"), onError: fail });
+  const remove = useMutation({
+    mutationFn: () => deleteItemFn({ data: { id: entry!.itemId! } }),
+    onSuccess: () => done("Removed"),
+    onError: fail,
+  });
 
   return (
     <form
@@ -206,7 +308,9 @@ function ItemForm({ entry, options, onDone }: { entry: Entry | null; options: Da
       }}
     >
       {isField ? (
-        <p className="text-[13px] text-muted-foreground">Set the new expiry date. It also updates the profile.</p>
+        <p className="text-[13px] text-muted-foreground">
+          Set the new expiry date. It also updates the profile.
+        </p>
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -230,8 +334,15 @@ function ItemForm({ entry, options, onDone }: { entry: Entry | null; options: Da
             </label>
             {subject !== "COMPANY" ? (
               <label className="block space-y-1">
-                <span className="text-[12px] text-muted-foreground">Which one *</span>
-                <select className={inputCls} required value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+                <span className="text-[12px] text-muted-foreground">
+                  Which one *
+                </span>
+                <select
+                  className={inputCls}
+                  required
+                  value={subjectId}
+                  onChange={(e) => setSubjectId(e.target.value)}
+                >
                   <option value="">—</option>
                   {options[subject].map((o) => (
                     <option key={o.id} value={o.id}>
@@ -244,7 +355,11 @@ function ItemForm({ entry, options, onDone }: { entry: Entry | null; options: Da
           </div>
           <label className="block space-y-1">
             <span className="text-[12px] text-muted-foreground">What</span>
-            <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value)}>
+            <select
+              className={inputCls}
+              value={kind}
+              onChange={(e) => setKind(e.target.value)}
+            >
               {KINDS[subject].map(([v, l]) => (
                 <option key={v} value={v}>
                   {l}
@@ -255,25 +370,53 @@ function ItemForm({ entry, options, onDone }: { entry: Entry | null; options: Da
         </>
       )}
       <label className="block space-y-1">
-        <span className="text-[12px] text-muted-foreground">Due / expires *</span>
-        <input type="date" required className={inputCls} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+        <span className="text-[12px] text-muted-foreground">
+          Due / expires *
+        </span>
+        <input
+          type="date"
+          required
+          className={inputCls}
+          value={dueDate}
+          onChange={(e) => setDueDate(e.target.value)}
+        />
       </label>
       {!isField ? (
         <>
           <label className="block space-y-1">
             <span className="text-[12px] text-muted-foreground">Notes</span>
-            <textarea rows={2} className={inputCls} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea
+              rows={2}
+              className={inputCls}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
           </label>
           <label className="flex cursor-pointer items-center gap-2 rounded-[10px] bg-card px-3 py-2 text-[13px] text-muted-foreground">
             <Upload className="size-4" />
-            <span className="truncate">{file ? file.name : "Attach a document (PDF or photo, up to 5 MB)"}</span>
-            <input type="file" accept="application/pdf,image/*" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <span className="truncate">
+              {file
+                ? file.name
+                : "Attach a document (PDF or photo, up to 5 MB)"}
+            </span>
+            <input
+              type="file"
+              accept="application/pdf,image/*"
+              className="sr-only"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
           </label>
         </>
       ) : null}
       <div className="flex items-center justify-between gap-2">
         {entry?.itemId ? (
-          <Button type="button" variant="ghost" className="text-destructive" onClick={() => remove.mutate()} disabled={remove.isPending}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-destructive"
+            onClick={() => remove.mutate()}
+            disabled={remove.isPending}
+          >
             Remove
           </Button>
         ) : (
@@ -283,7 +426,11 @@ function ItemForm({ entry, options, onDone }: { entry: Entry | null; options: Da
           <Button type="button" variant="ghost" onClick={onDone}>
             Cancel
           </Button>
-          <Button type="submit" disabled={save.isPending} className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80">
+          <Button
+            type="submit"
+            disabled={save.isPending}
+            className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80"
+          >
             {save.isPending ? "Saving…" : "Save"}
           </Button>
         </div>
