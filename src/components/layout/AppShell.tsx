@@ -1,8 +1,11 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+
+import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   LayoutGrid,
   LogOut,
+  Menu,
   Moon,
   Package,
   PieChart,
@@ -65,10 +68,11 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
 
       <div className="lg:pl-[76px]">
         <header className="flex items-center gap-3 px-4 pt-5 lg:px-6">
-          <Link to="/" className="grid size-9 place-items-center rounded-[10px] bg-primary font-semibold text-primary-foreground lg:hidden">
+          <Link to="/" className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary font-semibold text-primary-foreground lg:hidden">
             M
           </Link>
-          <nav className="mx-auto flex max-w-full gap-1.5 overflow-x-auto">
+          <MobileNav nav={nav} />
+          <nav className="mx-auto hidden max-w-full gap-1.5 overflow-x-auto lg:flex">
             {nav.map((s) => (
               <Link
                 key={s.to}
@@ -81,12 +85,49 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
               </Link>
             ))}
           </nav>
-          <div className="lg:hidden">
+          <div className="ml-auto shrink-0 lg:hidden">
             <Account user={user} compact />
           </div>
         </header>
         <main className="px-4 py-8 lg:px-6">{children}</main>
       </div>
+    </div>
+  );
+}
+
+/** Phones: the current section name plus a menu that slides up with every section. */
+function MobileNav({ nav }: { nav: readonly { to: string; label: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const current = nav.find((s) => (s.to === "/" ? path === "/" : path.startsWith(s.to)))?.label ?? "Menu";
+  return (
+    <div className="lg:hidden">
+      <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-[10px] bg-card px-3 py-2 text-[13px]">
+        <Menu className="size-4" strokeWidth={1.5} /> {current}
+      </button>
+      <Drawer open={open} onOpenChange={setOpen}>
+        <DrawerContent className="border-0 bg-background">
+          <DrawerTitle className="sr-only">Sections</DrawerTitle>
+          <nav className="grid grid-cols-3 gap-2 p-4 pb-8">
+            {nav.map((s) => {
+              const Icon = ICONS[s.to];
+              return (
+                <Link
+                  key={s.to}
+                  to={s.to}
+                  onClick={() => setOpen(false)}
+                  activeOptions={{ exact: s.to === "/" }}
+                  activeProps={{ className: "!bg-primary !text-primary-foreground" }}
+                  className="flex flex-col items-center gap-2 rounded-[14px] bg-card p-4 text-[12px] text-muted-foreground"
+                >
+                  <Icon className="size-5" strokeWidth={1.5} />
+                  {s.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }

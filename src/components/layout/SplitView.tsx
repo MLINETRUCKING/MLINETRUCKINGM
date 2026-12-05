@@ -54,14 +54,14 @@ export function SplitView({
         {right === null ? (
           <div className="h-full overflow-y-auto rounded-[16px]">{left}</div>
         ) : (
-          <PanelGroup direction="horizontal" autoSaveId={`split:${id}`} className="h-full">
-            <Panel defaultSize={62} minSize={30}>
+          <PanelGroup direction="horizontal" autoSaveId={`split2:${id}`} className="h-full">
+            <Panel defaultSize={60} minSize={30}>
               <div className="h-full overflow-y-auto rounded-[16px]">{left}</div>
             </Panel>
             <PanelResizeHandle className="group mx-1.5 flex w-3 items-center justify-center rounded-full hover:bg-secondary data-[resize-handle-state=drag]:bg-secondary">
               <GripVertical className="size-4 text-faint group-hover:text-foreground" />
             </PanelResizeHandle>
-            <Panel defaultSize={38} minSize={25}>
+            <Panel defaultSize={40} minSize={32}>
               {detail}
             </Panel>
           </PanelGroup>
