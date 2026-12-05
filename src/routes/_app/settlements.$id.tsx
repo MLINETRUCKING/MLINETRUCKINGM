@@ -103,7 +103,23 @@ function Statement() {
             </div>
           ))}
         </div>
-        {s.driverType === "OWNER_OPERATOR" ? <p className="mt-3 text-[12px] text-muted-foreground">Escrow held to date: {money(s.escrowHeld)}</p> : null}
+        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[12px] text-muted-foreground">
+          <span>
+            This period gross {money(s.gross)}
+            {s.previous ? (
+              <>
+                {" "}· last period (S-{s.previous.number}, {s.previous.period}) {money(s.previous.gross)}{" "}
+                <span className={Number(s.gross) >= Number(s.previous.gross) ? "text-foreground" : "text-destructive"}>
+                  ({Number(s.gross) >= Number(s.previous.gross) ? "+" : "−"}
+                  {money(Math.abs(Number(s.gross) - Number(s.previous.gross)))})
+                </span>
+              </>
+            ) : (
+              " · no earlier statement"
+            )}
+          </span>
+          {s.driverType === "OWNER_OPERATOR" ? <span>Escrow held to date: {money(s.escrowHeld)}</span> : null}
+        </div>
       </div>
 
       <h2 className="mb-2 mt-8 text-[15px]">Loads</h2>

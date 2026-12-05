@@ -76,7 +76,8 @@ export async function list(user: { id: string; role: Role }) {
     orderBy: [{ periodEnd: "desc" }, { number: "desc" }],
     take: 300,
   });
-  return rows.map((s) => ({
+  return rows.map((s, i) => ({
+    previousGross: rows.slice(i + 1).find((p) => p.driverId === s.driverId)?.gross.toFixed(2) ?? null,
     id: s.id,
     number: s.number,
     driver: s.driver.name,
@@ -105,6 +106,11 @@ export async function detail(id: string, user: { id: string; role: Role }) {
     where: { kind: "ESCROW", settlement: { driverId: s.driverId, status: { in: ["APPROVED", "PAID"] } } },
     _sum: { amount: true },
   });
+  const prev = await db().settlement.findFirst({
+    where: { driverId: s.driverId, periodEnd: { lt: s.periodStart } },
+    orderBy: { periodEnd: "desc" },
+    select: { gross: true, periodStart: true, periodEnd: true, number: true },
+  });
   const candidates =
     s.status === "DRAFT" && user.role !== "DRIVER"
       ? await db().load.findMany({
@@ -130,6 +136,7 @@ export async function detail(id: string, user: { id: string; role: Role }) {
     deductions: s.deductions.toFixed(2),
     net: s.net.toFixed(2),
     escrowHeld: D(escrow._sum.amount).toFixed(2),
+    previous: prev ? { number: prev.number, gross: prev.gross.toFixed(2), period: `${iso(prev.periodStart)} – ${iso(prev.periodEnd)}` } : null,
     loads: s.loads.map((l) => ({
       id: l.id,
       loadNumber: l.loadNumber,

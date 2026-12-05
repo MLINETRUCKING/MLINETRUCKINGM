@@ -86,26 +86,31 @@ function Overview({ year }: { year: number }) {
           →
         </Link>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
         {(
           [
-            ["Revenue", t.revenue],
-            ["Driver pay", t.driverPay],
-            ["Fuel", t.fuel],
-            ["Expenses", t.expenses],
-            ["Profit", t.profit],
+            ["Gross, all drivers", t.revenue, ""],
+            ["Owner-operators' share", t.ooShare, `you keep ${usd(t.companyCut)}`],
+            ["Company driver pay", t.driverPay, ""],
+            ["Fuel", t.fuel, ""],
+            ["Truck maintenance", t.maintenance, "repairs, PM, tires"],
+            ["Other expenses", t.expenses, ""],
+            ["Net income", t.profit, ""],
           ] as const
-        ).map(([l, v], i) => (
-          <div key={l} className={`rounded-[16px] p-5 ${i === 4 ? "glow bg-card" : "bg-card"}`}>
+        ).map(([l, v, note], i) => (
+          <div key={l} className={`rounded-[16px] p-5 ${i === 6 ? "glow bg-card" : "bg-card"}`}>
             <p className="text-[14px]">{l}</p>
-            <p className={`display mt-4 text-[30px] leading-none ${i === 4 && v < 0 ? "text-destructive" : ""}`}>{usd(v)}</p>
+            <p className={`display mt-4 text-[28px] leading-none ${i === 6 && v < 0 ? "text-destructive" : ""}`}>{usd(v)}</p>
+            {note ? <p className="mt-2 text-[11px] text-muted-foreground">{note}</p> : null}
           </div>
         ))}
       </div>
-      <p className="text-[12px] text-muted-foreground">Driver pay counts approved and paid settlements. Revenue counts loads by delivery date (pickup if missing).</p>
+      <p className="text-[12px] text-muted-foreground">
+        Net income = gross − owner-operators' share (they keep 90% or 88%, you keep 10% or 12%) − company driver pay (approved statements) − fuel − truck maintenance − other expenses. Loads count by delivery date (pickup if missing).
+      </p>
 
       <section className="rounded-[16px] bg-card p-5">
-        <p className="mb-4 text-[15px]">Revenue by month</p>
+        <p className="mb-4 text-[15px]">Gross by month</p>
         <div className="flex h-40 items-end gap-2">
           {data.months.map((m) => (
             <div key={m.month} className="flex flex-1 flex-col items-center gap-1">
@@ -121,11 +126,14 @@ function Overview({ year }: { year: number }) {
           <thead>
             <tr>
               <Th>Month</Th>
-              <Th>Revenue</Th>
-              <Th>Driver pay</Th>
+              <Th>Gross</Th>
+              <Th>O/O share</Th>
+              <Th>Your 10–12%</Th>
+              <Th>Company driver pay</Th>
               <Th>Fuel</Th>
-              <Th>Expenses</Th>
-              <Th>Profit</Th>
+              <Th>Maintenance</Th>
+              <Th>Other expenses</Th>
+              <Th>Net income</Th>
             </tr>
           </thead>
           <tbody>
@@ -133,8 +141,11 @@ function Overview({ year }: { year: number }) {
               <tr key={m.month} className="border-t border-border/70">
                 <Td>{MONTHS[m.month - 1]}</Td>
                 <Td>{usd(m.revenue)}</Td>
+                <Td>{usd(m.ooShare)}</Td>
+                <Td>{usd(m.companyCut)}</Td>
                 <Td>{usd(m.driverPay)}</Td>
                 <Td>{usd(m.fuel)}</Td>
+                <Td>{usd(m.maintenance)}</Td>
                 <Td>{usd(m.expenses)}</Td>
                 <Td strong>{usd(m.profit)}</Td>
               </tr>
@@ -150,7 +161,8 @@ function Overview({ year }: { year: number }) {
             <tr>
               <Th>Truck</Th>
               <Th>Revenue</Th>
-              <Th>Fuel + expenses</Th>
+              <Th>Maintenance</Th>
+              <Th>Fuel + all costs</Th>
               <Th>Miles</Th>
               <Th>Revenue / mile</Th>
               <Th>Cost / mile</Th>
@@ -160,7 +172,7 @@ function Overview({ year }: { year: number }) {
           <tbody>
             {data.perTruck.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                   No truck activity this year.
                 </td>
               </tr>
@@ -169,6 +181,7 @@ function Overview({ year }: { year: number }) {
                 <tr key={t.unit} className="border-t border-border/70">
                   <Td>{t.unit}</Td>
                   <Td>{usd(t.revenue)}</Td>
+                  <Td>{usd(t.maintenance)}</Td>
                   <Td>{usd(t.cost)}</Td>
                   <Td>{t.miles ? t.miles.toLocaleString() : "—"}</Td>
                   <Td>{usd2(t.revenuePerMile)}</Td>

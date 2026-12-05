@@ -41,7 +41,7 @@ function Settlements() {
         <table className="w-full text-[13px]">
           <thead>
             <tr>
-              {["#", "Driver", "Period", "Pay date", "Loads", "Gross", "Net pay", "Status"].map((h) => (
+              {["#", "Driver", "Period", "Pay date", "Loads", "Gross", "Last period", "Net pay", "Status"].map((h) => (
                 <th key={h} className="label px-4 py-3 text-left font-normal">
                   {h}
                 </th>
@@ -51,7 +51,7 @@ function Settlements() {
           <tbody>
             {data.rows.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-12 text-center text-muted-foreground">
+                <td colSpan={9} className="px-4 py-12 text-center text-muted-foreground">
                   No statements yet.
                 </td>
               </tr>
@@ -68,6 +68,14 @@ function Settlements() {
                   <td className="px-4 py-3 tabular-nums">{s.payDate ?? "—"}</td>
                   <td className="px-4 py-3">{s.loads}</td>
                   <td className="px-4 py-3 tabular-nums">{money(s.gross)}</td>
+                  <td className="px-4 py-3 tabular-nums text-muted-foreground">
+                    {s.previousGross == null ? "—" : money(s.previousGross)}
+                    {s.previousGross != null ? (
+                      <span className={`ml-1 ${Number(s.gross) >= Number(s.previousGross) ? "" : "text-destructive"}`}>
+                        {Number(s.gross) >= Number(s.previousGross) ? "▲" : "▼"}
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="px-4 py-3 tabular-nums font-medium">{money(s.net)}</td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 ${STATUS_TONE[s.status]}`}>{s.status.toLowerCase()}</span>

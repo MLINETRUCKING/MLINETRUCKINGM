@@ -49,10 +49,16 @@ export async function sendReminders(now = new Date()) {
   }
 
   const monday = now.getUTCDay() === 1;
-  const drivers = await db().driver.findMany({ where: { active: true, email: { not: null } }, select: { id: true, name: true, email: true } });
+  const drivers = await db().driver.findMany({
+    where: { active: true, email: { not: null } },
+    select: { id: true, name: true, email: true, type: true, ownedTrucks: { select: { id: true } }, truckId: true },
+  });
   let sent = 0;
   for (const d of drivers) {
-    const mine = all.filter((e) => e.subject === "DRIVER" && e.subjectId === d.id && (DRIVER_DAYS.has(e.days) || (e.days < 0 && monday)));
+    // Owner-operators also get their own truck's inspection and registration reminders.
+    const trucks = new Set(d.type === "OWNER_OPERATOR" ? [...d.ownedTrucks.map((t) => t.id), ...(d.truckId ? [d.truckId] : [])] : []);
+    const ownsIt = (e: Entry) => (e.subject === "DRIVER" && e.subjectId === d.id) || (e.subject === "TRUCK" && !!e.subjectId && trucks.has(e.subjectId));
+    const mine = all.filter((e) => ownsIt(e) && (DRIVER_DAYS.has(e.days) || (e.days < 0 && monday)));
     if (!mine.length) continue;
     const r = await sendEmail({
       to: [d.email!.trim()],
