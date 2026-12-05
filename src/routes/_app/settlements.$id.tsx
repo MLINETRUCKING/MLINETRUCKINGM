@@ -122,6 +122,35 @@ function Statement() {
         </div>
       </div>
 
+      {s.companyPnl ? (
+        <section className="no-print mt-3 rounded-[16px] bg-card p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-[15px]">Company profit for this period</p>
+            <p className="text-[11px] text-muted-foreground">
+              Office only, not on the driver's statement.{" "}
+              {s.driverType === "COMPANY" ? "Fuel and expenses are this driver's and truck's in the period." : "Owner-operators pay their own fuel and costs."}
+            </p>
+          </div>
+          <div className="mt-3 grid gap-2 text-[13px] sm:grid-cols-5">
+            {[
+              ["Gross", s.companyPnl.gross, ""],
+              [s.driverType === "COMPANY" ? "Driver pay" : "Owner-operator share", s.companyPnl.driverPay, "−"],
+              ["Fuel", s.companyPnl.fuel, "−"],
+              ["Expenses & maintenance", s.companyPnl.expenses, "−"],
+              ["Company net", s.companyPnl.net, "="],
+            ].map(([l, v, op], i) => (
+              <div key={l} className={`rounded-[12px] p-3 ${i === 4 ? (Number(v) < 0 ? "bg-destructive/10" : "bg-primary text-primary-foreground") : "bg-accent"}`}>
+                <p className="text-[11px] opacity-70">
+                  {op} {l}
+                </p>
+                <p className="mt-1 text-[18px] tabular-nums">{money(v!)}</p>
+              </div>
+            ))}
+          </div>
+          {s.companyPnl.perMile ? <p className="mt-2 text-[12px] text-muted-foreground">{money(s.companyPnl.perMile)} net per mile driven</p> : null}
+        </section>
+      ) : null}
+
       <h2 className="mb-2 mt-8 text-[15px]">Loads</h2>
       <div className="overflow-x-auto rounded-[16px] bg-card p-2">
         <table className="w-full text-[13px]">

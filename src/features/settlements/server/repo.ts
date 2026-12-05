@@ -94,7 +94,7 @@ export async function detail(id: string, user: { id: string; role: Role }) {
   const s = await db().settlement.findUnique({
     where: { id },
     include: {
-      driver: { select: { id: true, name: true, userId: true, type: true } },
+      driver: { select: { id: true, name: true, userId: true, type: true, truckId: true } },
       loads: { include: { broker: { select: { name: true } } }, orderBy: { pickupDate: "asc" } },
       lines: { orderBy: [{ date: "asc" }, { kind: "asc" }] },
     },
@@ -111,6 +111,31 @@ export async function detail(id: string, user: { id: string; role: Role }) {
     orderBy: { periodEnd: "desc" },
     select: { gross: true, periodStart: true, periodEnd: true, number: true },
   });
+  // Company view of this period: what the loads earned the business after pay and costs.
+  let companyPnl: null | { gross: string; driverPay: string; fuel: string; expenses: string; net: string; perMile: string | null } = null;
+  if (user.role !== "DRIVER") {
+    const range = { gte: s.periodStart, lte: s.periodEnd };
+    const who = { OR: [{ driverId: s.driverId }, ...(s.driver.truckId ? [{ truckId: s.driver.truckId }] : [])] };
+    const company = s.driver.type === "COMPANY";
+    const [fuel, exp] = company
+      ? await Promise.all([
+          db().fuelPurchase.aggregate({ where: { date: range, ...who }, _sum: { amount: true } }),
+          db().expense.aggregate({ where: { date: range, ...who }, _sum: { amount: true } }),
+        ])
+      : [{ _sum: { amount: null } }, { _sum: { amount: null } }];
+    const miles = s.loads.reduce((a, l) => a + (l.loadedMiles ?? 0) + (l.deadheadMiles ?? 0), 0);
+    const gross = D(s.gross);
+    // Owner-operators pay their own fuel and costs; the company keeps gross minus their share.
+    const net = gross.sub(s.driverPay).sub(D(fuel._sum.amount)).sub(D(exp._sum.amount));
+    companyPnl = {
+      gross: gross.toFixed(2),
+      driverPay: s.driverPay.toFixed(2),
+      fuel: D(fuel._sum.amount).toFixed(2),
+      expenses: D(exp._sum.amount).toFixed(2),
+      net: net.toFixed(2),
+      perMile: miles ? net.div(miles).toFixed(2) : null,
+    };
+  }
   const candidates =
     s.status === "DRAFT" && user.role !== "DRIVER"
       ? await db().load.findMany({
@@ -136,6 +161,7 @@ export async function detail(id: string, user: { id: string; role: Role }) {
     deductions: s.deductions.toFixed(2),
     net: s.net.toFixed(2),
     escrowHeld: D(escrow._sum.amount).toFixed(2),
+    companyPnl,
     previous: prev ? { number: prev.number, gross: prev.gross.toFixed(2), period: `${iso(prev.periodStart)} – ${iso(prev.periodEnd)}` } : null,
     loads: s.loads.map((l) => ({
       id: l.id,
