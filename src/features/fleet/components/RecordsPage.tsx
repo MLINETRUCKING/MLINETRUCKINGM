@@ -11,6 +11,7 @@ import { PageTitle } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { SplitView } from "@/components/layout/SplitView";
 import { canWrite, type Role } from "@/features/auth/roles";
+import { RecordDetail } from "@/features/records/components/RecordDetail";
 
 import { COMPUTED, defaults, FIELDS, type Entity, type Field } from "../fields";
 import { saveRecordFn } from "../fleet.functions";
@@ -77,8 +78,12 @@ export function RecordsPage({
 }) {
   const { data } = useSuspenseQuery(recordsQuery(entity));
   const [editing, setEditing] = useState<Row | "new" | null>(null);
-  const cols = FIELDS[entity].filter((f) => f.column);
-  const extra = COMPUTED[entity] ?? [];
+  const hasDetail = entity === "driver" || entity === "truck" || entity === "trailer";
+  // With the detail panel open, the left side is just a slim list.
+  const slim = hasDetail && editing !== null;
+  const allCols = FIELDS[entity].filter((f) => f.column);
+  const cols = slim ? allCols.slice(0, 3) : allCols;
+  const extra = slim ? [] : (COMPUTED[entity] ?? []);
   const [title, noun] = TITLES[entity];
   const writer = canWrite(role) && role !== "DRIVER";
 
@@ -175,12 +180,33 @@ export function RecordsPage({
           editing === "new"
             ? `New ${noun}`
             : editing
-              ? `${writer ? "Edit" : ""} ${noun}`.trim()
+              ? hasDetail
+                ? String(entity === "driver" ? editing.name : `${noun === "truck" ? "Truck" : "Trailer"} ${String(editing.unit)}`)
+                : `${writer ? "Edit" : ""} ${noun}`.trim()
               : undefined
         }
         onClose={() => setEditing(null)}
         right={
-          editing !== null ? (
+          editing !== null && editing !== "new" && hasDetail ? (
+            <RecordDetail
+              key={editing.id}
+              kind={entity as "driver" | "truck" | "trailer"}
+              id={editing.id}
+              canUpload={writer}
+              info={
+                <>
+                  {detail ? <div className="mb-4 text-[12px] text-muted-foreground">{entity === "driver" ? "Onboarding, offboarding and checklist" : "Inspections and adding new ones"}{detail(editing.id)}</div> : null}
+                  <RecordForm
+                    entity={entity}
+                    row={editing}
+                    options={data.options as Options}
+                    readOnly={!writer}
+                    onDone={() => setEditing(null)}
+                  />
+                </>
+              }
+            />
+          ) : editing !== null ? (
             <RecordForm
               key={editing === "new" ? "new" : editing.id}
               entity={entity}

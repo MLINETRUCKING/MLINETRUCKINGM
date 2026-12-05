@@ -151,10 +151,10 @@ export async function addDocument(target: { itemId?: string; taskId?: string; in
 export async function getDocument(id: string, user: { id: string; role: Role }) {
   const doc = await db().document.findUnique({
     where: { id },
-    include: { item: { select: { driver: { select: { userId: true } } } }, task: { select: { driver: { select: { userId: true } } } } },
+    include: { item: { select: { driver: { select: { userId: true } } } }, task: { select: { driver: { select: { userId: true } } } }, driver: { select: { userId: true } } },
   });
   if (!doc) return null;
-  if (user.role === "DRIVER" && (doc.item?.driver?.userId ?? doc.task?.driver.userId) !== user.id) return null;
+  if (user.role === "DRIVER" && (doc.item?.driver?.userId ?? doc.task?.driver.userId ?? doc.driver?.userId) !== user.id) return null;
   return doc;
 }
 
