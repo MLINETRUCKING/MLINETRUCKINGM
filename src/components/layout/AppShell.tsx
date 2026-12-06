@@ -21,6 +21,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 
 import { authClient } from "@/features/auth/auth-client";
+import { ChangePassword } from "@/features/auth/components/ChangePassword";
 import { canSee, ROLE_LABEL, SECTIONS } from "@/features/auth/roles";
 import type { SessionUser } from "@/features/auth/session.functions";
 
@@ -147,9 +148,11 @@ function Account({ user, compact }: { user: SessionUser; compact?: boolean }) {
       <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out" className="grid size-10 place-items-center rounded-[12px] bg-card text-muted-foreground hover:text-foreground">
         <LogOut className="size-[18px]" strokeWidth={1.5} />
       </button>
-      <span title={`${user.name || user.email} · ${ROLE_LABEL[user.role]}`} className="grid size-10 place-items-center rounded-[12px] bg-primary text-[13px] font-medium text-primary-foreground">
-        {initials}
-      </span>
+      <ChangePassword who={`${user.name || user.email} · ${ROLE_LABEL[user.role]}`}>
+        <button type="button" title={`${user.name || user.email} · ${ROLE_LABEL[user.role]} · change password`} className="grid size-10 place-items-center rounded-[12px] bg-primary text-[13px] font-medium text-primary-foreground hover:bg-primary/80">
+          {initials}
+        </button>
+      </ChangePassword>
     </div>
   );
 }
