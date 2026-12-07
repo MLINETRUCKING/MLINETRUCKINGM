@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowUpRight } from "lucide-react";
 import { z } from "zod";
 
 import { RecordsPage } from "@/features/fleet/components/RecordsPage";
@@ -30,17 +29,5 @@ function Loads() {
         ))}
       </div>
     );
-  const invoice =
-    tab === "load" && user.role !== "DRIVER"
-      ? (id: string) => (
-          <Link
-            to="/invoice/$loadId"
-            params={{ loadId: id }}
-            className="ml-2 inline-flex items-center gap-0.5 rounded-[8px] bg-accent px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
-          >
-            Invoice <ArrowUpRight className="size-3" />
-          </Link>
-        )
-      : undefined;
-  return <RecordsPage key={tab} entity={user.role === "DRIVER" ? "load" : tab} role={user.role} tabs={tabs} detail={invoice} />;
+  return <RecordsPage key={tab} entity={user.role === "DRIVER" ? "load" : tab} role={user.role} tabs={tabs} />;
 }

@@ -20,7 +20,6 @@ import { Route as AppMoneyRouteImport } from './routes/_app/money'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppDriversIdRouteImport } from './routes/_app/drivers.$id'
-import { Route as AppInvoiceLoadIdRouteImport } from './routes/_app/invoice.$loadId'
 import { Route as AppSettlementsIndexRouteImport } from './routes/_app/settlements.index'
 import { Route as AppSettlementsIdRouteImport } from './routes/_app/settlements.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -83,11 +82,6 @@ const AppDriversIdRoute = AppDriversIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AppDriversRoute,
 } as any)
-const AppInvoiceLoadIdRoute = AppInvoiceLoadIdRouteImport.update({
-  id: '/invoice/$loadId',
-  path: '/invoice/$loadId',
-  getParentRoute: () => AppRouteRoute,
-} as any)
 const AppSettlementsIndexRoute = AppSettlementsIndexRouteImport.update({
   id: '/settlements/',
   path: '/settlements/',
@@ -135,7 +129,6 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AppReportsRoute
   '/settings': typeof AppSettingsRoute
   '/drivers/$id': typeof AppDriversIdRoute
-  '/invoice/$loadId': typeof AppInvoiceLoadIdRoute
   '/settlements/$id': typeof AppSettlementsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/reminders': typeof ApiCronRemindersRoute
@@ -155,7 +148,6 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
   '/drivers/$id': typeof AppDriversIdRoute
-  '/invoice/$loadId': typeof AppInvoiceLoadIdRoute
   '/settlements/$id': typeof AppSettlementsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/reminders': typeof ApiCronRemindersRoute
@@ -177,7 +169,6 @@ export interface FileRoutesById {
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
   '/_app/drivers/$id': typeof AppDriversIdRoute
-  '/_app/invoice/$loadId': typeof AppInvoiceLoadIdRoute
   '/_app/settlements/$id': typeof AppSettlementsIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/reminders': typeof ApiCronRemindersRoute
@@ -199,7 +190,6 @@ export interface FileRouteTypes {
     | '/reports'
     | '/settings'
     | '/drivers/$id'
-    | '/invoice/$loadId'
     | '/settlements/$id'
     | '/api/auth/$'
     | '/api/cron/reminders'
@@ -219,7 +209,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/'
     | '/drivers/$id'
-    | '/invoice/$loadId'
     | '/settlements/$id'
     | '/api/auth/$'
     | '/api/cron/reminders'
@@ -240,7 +229,6 @@ export interface FileRouteTypes {
     | '/_app/settings'
     | '/_app/'
     | '/_app/drivers/$id'
-    | '/_app/invoice/$loadId'
     | '/_app/settlements/$id'
     | '/api/auth/$'
     | '/api/cron/reminders'
@@ -338,13 +326,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDriversIdRouteImport
       parentRoute: typeof AppDriversRoute
     }
-    '/_app/invoice/$loadId': {
-      id: '/_app/invoice/$loadId'
-      path: '/invoice/$loadId'
-      fullPath: '/invoice/$loadId'
-      preLoaderRoute: typeof AppInvoiceLoadIdRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
     '/_app/settlements/': {
       id: '/_app/settlements/'
       path: '/settlements'
@@ -430,7 +411,6 @@ interface AppRouteRouteChildren {
   AppReportsRoute: typeof AppReportsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
-  AppInvoiceLoadIdRoute: typeof AppInvoiceLoadIdRoute
   AppSettlementsIdRoute: typeof AppSettlementsIdRoute
   AppSettlementsIndexRoute: typeof AppSettlementsIndexRoute
 }
@@ -444,7 +424,6 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppReportsRoute: AppReportsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
-  AppInvoiceLoadIdRoute: AppInvoiceLoadIdRoute,
   AppSettlementsIdRoute: AppSettlementsIdRoute,
   AppSettlementsIndexRoute: AppSettlementsIndexRoute,
 }
