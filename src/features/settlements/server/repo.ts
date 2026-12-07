@@ -64,6 +64,15 @@ export async function create(input: { driverId: string; periodStart: string; per
       data: { driverId: d.id, periodStart: start, periodEnd: end, payDate: input.payDate ? day(input.payDate) : null, terms: termsText(d) },
     });
     await tx.load.updateMany({ where: eligibleWhere(d.id, start, end, d.payTrigger === "CUSTOMER_PAID"), data: { settlementId: s.id } });
+    // Fixed deductions: every statement, or monthly ones on the statement whose period includes the 1st.
+    const hasFirst = start.getUTCDate() === 1 || start.getUTCMonth() !== end.getUTCMonth() || start.getUTCFullYear() !== end.getUTCFullYear();
+    const fixed = await tx.driverDeduction.findMany({ where: { driverId: d.id, active: true } });
+    const lines = fixed.filter((f) => f.frequency === "PERIOD" || hasFirst);
+    if (lines.length) {
+      await tx.settlementLine.createMany({
+        data: lines.map((f) => ({ settlementId: s.id, kind: f.kind, description: f.description ?? (f.frequency === "MONTHLY" ? "Monthly" : "Fixed"), date: end, amount: f.amount })),
+      });
+    }
     await recalc(tx, s.id);
     return s.id;
   });
@@ -234,4 +243,21 @@ export async function remove(id: string) {
 export async function driverOptions() {
   const ds = await db().driver.findMany({ where: { active: true }, select: { id: true, name: true, payPeriod: true }, orderBy: { name: "asc" } });
   return ds.map((d) => ({ id: d.id, label: d.name, period: d.payPeriod }));
+}
+
+// ————— Fixed deductions per driver —————
+
+export async function deductions(driverId: string) {
+  const rows = await db().driverDeduction.findMany({ where: { driverId }, orderBy: { createdAt: "asc" } });
+  return rows.map((r) => ({ id: r.id, kind: r.kind, description: r.description, amount: r.amount.toFixed(2), frequency: r.frequency, active: r.active }));
+}
+
+export async function saveDeduction(input: { id?: string; driverId: string; kind: string; description?: string | null; amount: number; frequency: string; active: boolean }) {
+  const data = { kind: input.kind, description: input.description ?? null, amount: D(input.amount), frequency: input.frequency, active: input.active };
+  if (input.id) await db().driverDeduction.update({ where: { id: input.id, driverId: input.driverId }, data });
+  else await db().driverDeduction.create({ data: { ...data, driverId: input.driverId } });
+}
+
+export async function deleteDeduction(id: string) {
+  await db().driverDeduction.delete({ where: { id } });
 }

@@ -80,3 +80,36 @@ export const deleteSettlementFn = createServerFn({ method: "POST" })
     await repo.remove(data.id);
     return { ok: true };
   });
+
+export const deductionsFn = createServerFn({ method: "GET" })
+  .middleware([requireRole("OWNER", "OFFICE", "ACCOUNTANT")])
+  .validator((d: unknown) => z.object({ driverId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => repo.deductions(data.driverId));
+
+export const saveDeductionFn = createServerFn({ method: "POST" })
+  .middleware([OFFICE])
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: z.string().uuid().optional(),
+        driverId: z.string().uuid(),
+        kind: z.enum(LINE_KINDS.map((k) => k[0]) as [string, ...string[]]),
+        description: z.string().trim().max(200).nullable().optional(),
+        amount: z.coerce.number().positive().max(1_000_000),
+        frequency: z.enum(["PERIOD", "MONTHLY"]),
+        active: z.boolean(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    await repo.saveDeduction(data);
+    return { ok: true };
+  });
+
+export const deleteDeductionFn = createServerFn({ method: "POST" })
+  .middleware([OFFICE])
+  .validator((d: unknown) => id.parse(d))
+  .handler(async ({ data }) => {
+    await repo.deleteDeduction(data.id);
+    return { ok: true };
+  });

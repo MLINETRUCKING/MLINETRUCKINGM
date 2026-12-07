@@ -3,6 +3,8 @@ import { ChevronDown, FileText, Upload } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { DriverDeductions } from "@/features/settlements/components/DriverDeductions";
+
 import { categoryLabel, DOC_CATEGORIES, type RecordKind } from "../categories";
 import { recordFilesFn, recordHistoryFn, uploadRecordFileFn } from "../records.functions";
 
@@ -10,6 +12,7 @@ const TABS = [
   ["info", "Info"],
   ["history", "History"],
   ["docs", "Documents"],
+  ["deductions", "Deductions"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -19,7 +22,7 @@ export function RecordDetail({ kind, id, info, canUpload }: { kind: RecordKind; 
   return (
     <div>
       <div className="mb-5 flex gap-1.5">
-        {TABS.map(([k, l]) => (
+        {TABS.filter(([k]) => k !== "deductions" || kind === "driver").map(([k, l]) => (
           <button
             key={k}
             type="button"
@@ -30,7 +33,15 @@ export function RecordDetail({ kind, id, info, canUpload }: { kind: RecordKind; 
           </button>
         ))}
       </div>
-      {tab === "info" ? info : tab === "history" ? <History kind={kind} id={id} /> : <Documents kind={kind} id={id} canUpload={canUpload} />}
+      {tab === "info" ? (
+        info
+      ) : tab === "history" ? (
+        <History kind={kind} id={id} />
+      ) : tab === "deductions" ? (
+        <DriverDeductions driverId={id} canEdit={canUpload} />
+      ) : (
+        <Documents kind={kind} id={id} canUpload={canUpload} />
+      )}
     </div>
   );
 }

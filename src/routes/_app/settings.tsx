@@ -8,6 +8,7 @@ import { PageTitle } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ROLE_LABEL, ROLES, type Role } from "@/features/auth/roles";
+import { CompanyForm } from "@/features/billing/components/CompanyForm";
 import { createUserFn, listUsersFn, resetPasswordFn, updateUserFn } from "@/features/users/users.functions";
 
 const usersQuery = () => queryOptions({ queryKey: ["users"], queryFn: () => listUsersFn(), staleTime: 30_000 });
@@ -65,6 +66,7 @@ function Settings() {
           </tbody>
         </table>
       </div>
+      <CompanyForm />
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="rounded-[16px] border-0 bg-background sm:max-w-md">
           <DialogHeader>

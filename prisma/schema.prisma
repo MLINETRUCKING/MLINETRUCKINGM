@@ -157,44 +157,45 @@ enum UnitStatus {
 }
 
 model Driver {
-  id                String           @id @default(uuid()) @db.Uuid
+  id                String            @id @default(uuid()) @db.Uuid
   name              String
-  type              DriverType       @default(COMPANY)
-  stage             DriverStage      @default(ACTIVE)
-  terminatedOn      DateTime?        @db.Date
+  type              DriverType        @default(COMPANY)
+  stage             DriverStage       @default(ACTIVE)
+  terminatedOn      DateTime?         @db.Date
   terminationReason String?
   tasks             DriverTask[]
-  active            Boolean          @default(true)
+  active            Boolean           @default(true)
   phone             String?
   email             String?
   address           String?
-  hiredOn           DateTime?        @db.Date
+  hiredOn           DateTime?         @db.Date
   cdlNumber         String?
   cdlState          String?
   cdlClass          String?
-  cdlExpires        DateTime?        @db.Date
-  medicalExpires    DateTime?        @db.Date
+  cdlExpires        DateTime?         @db.Date
+  medicalExpires    DateTime?         @db.Date
   /// Company drivers default to 25% of total load pay.
-  payType           PayType          @default(PERCENT)
-  payRate           Decimal          @default(25) @db.Decimal(10, 3)
-  payPeriod         PayPeriod        @default(WEEKLY)
-  payTrigger        PayTrigger       @default(CUSTOMER_PAID)
+  payType           PayType           @default(PERCENT)
+  payRate           Decimal           @default(25) @db.Decimal(10, 3)
+  payPeriod         PayPeriod         @default(WEEKLY)
+  payTrigger        PayTrigger        @default(CUSTOMER_PAID)
   payTriggerDays    Int?
-  escrowTarget      Decimal?         @db.Decimal(12, 2)
+  escrowTarget      Decimal?          @db.Decimal(12, 2)
   notes             String?
   /// Login for the driver portal (role DRIVER), if any.
-  userId            String?          @unique @db.Uuid
-  truckId           String?          @db.Uuid
-  truck             Truck?           @relation("AssignedTruck", fields: [truckId], references: [id], onDelete: SetNull)
-  ownedTrucks       Truck[]          @relation("TruckOwner")
+  userId            String?           @unique @db.Uuid
+  truckId           String?           @db.Uuid
+  truck             Truck?            @relation("AssignedTruck", fields: [truckId], references: [id], onDelete: SetNull)
+  ownedTrucks       Truck[]           @relation("TruckOwner")
   compliance        ComplianceItem[]
   files             Document[]
+  deductions        DriverDeduction[]
   loads             Load[]
   settlements       Settlement[]
   expenses          Expense[]
   fuel              FuelPurchase[]
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
 
   @@map("driver")
   @@schema("app")
@@ -346,18 +347,20 @@ enum LoadStatus {
 }
 
 model Broker {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String
-  mc        String?  @unique
-  dot       String?
-  phone     String?
-  email     String?
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String
+  mc             String?  @unique
+  dot            String?
+  phone          String?
+  email          String?
+  /// Where invoices go.
+  billingAddress String?
   /// Red flag: fraud, double brokering or non-payment.
-  doNotUse  Boolean  @default(false)
-  notes     String?
-  loads     Load[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  doNotUse       Boolean  @default(false)
+  notes          String?
+  loads          Load[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   @@map("broker")
   @@schema("app")
@@ -391,6 +394,7 @@ model Load {
   status        LoadStatus  @default(BOOKED)
   settlementId  String?     @db.Uuid
   settlement    Settlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  invoiceNumber String?     @unique
   invoicedOn    DateTime?   @db.Date
   paidOn        DateTime?   @db.Date
   notes         String?
@@ -558,5 +562,45 @@ model Inspection {
   @@index([truckId, date])
   @@index([trailerId, date])
   @@map("inspection")
+  @@schema("app")
+}
+
+// ————— Go-live must-haves —————
+
+/// One row (id 1): company details printed on invoices, and invoice numbering.
+model Company {
+  id            Int      @id @default(1)
+  name          String   @default("M-Line Link Operation")
+  address       String?
+  phone         String?
+  email         String?
+  mc            String?
+  dot           String?
+  ein           String?
+  paymentTerms  String?  @default("Net 30")
+  remitNotes    String?
+  invoicePrefix String   @default("INV-")
+  nextInvoice   Int      @default(1001)
+  updatedAt     DateTime @updatedAt
+
+  @@map("company")
+  @@schema("app")
+}
+
+/// Recurring deduction copied onto a driver's settlements (e.g. insurance, ELD).
+model DriverDeduction {
+  id          String   @id @default(uuid()) @db.Uuid
+  driverId    String   @db.Uuid
+  driver      Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  kind        String
+  description String?
+  amount      Decimal  @db.Decimal(12, 2)
+  /// PERIOD: every statement. MONTHLY: once a month, on the statement whose period includes the 1st.
+  frequency   String   @default("PERIOD")
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@index([driverId])
+  @@map("driver_deduction")
   @@schema("app")
 }
