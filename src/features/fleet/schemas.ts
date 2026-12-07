@@ -31,5 +31,5 @@ export const recordInput = (entity: Entity) =>
     data: z.object(Object.fromEntries(FIELDS[entity].map((f) => [f.name, fieldSchema(f)]))),
   });
 
-export const saveInput = z.object({ entity: z.enum(ENTITIES), id: z.string().uuid().optional(), data: z.record(z.unknown()) });
+export const saveInput = z.object({ entity: z.enum(ENTITIES), id: z.string().uuid().optional(), data: z.record(z.string(), z.unknown()) });
 export const listInput = z.object({ entity: z.enum(ENTITIES) });
