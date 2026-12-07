@@ -52,9 +52,7 @@ export async function detail(id: string) {
 export async function startPhase(driverId: string, phase: Phase, info: { date?: string | null; reason?: string | null }) {
   await db().$transaction(async (tx) => {
     const d = await tx.driver.findUniqueOrThrow({ where: { id: driverId }, select: { type: true } });
-    for (const s of stepsFor(phase, d.type)) {
-      await tx.driverTask.upsert({ where: { driverId_phase_key: { driverId, phase, key: s.key } }, create: { driverId, phase, key: s.key }, update: {} });
-    }
+    await tx.driverTask.createMany({ data: stepsFor(phase, d.type).map((s) => ({ driverId, phase, key: s.key })), skipDuplicates: true });
     if (phase === "ONBOARD") {
       await tx.driver.update({ where: { id: driverId }, data: { stage: "ONBOARDING", hiredOn: info.date ? day(info.date) : undefined } });
     } else {

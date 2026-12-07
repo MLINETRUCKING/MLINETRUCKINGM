@@ -1,5 +1,5 @@
 import { db } from "@/lib/db.server";
-import { sendEmail } from "@/lib/email.server";
+import { sendBatch, sendEmail } from "@/lib/email.server";
 
 import { entries, type Entry } from "./repo";
 
@@ -53,19 +53,19 @@ export async function sendReminders(now = new Date()) {
     where: { active: true, email: { not: null } },
     select: { id: true, name: true, email: true, type: true, ownedTrucks: { select: { id: true } }, truckId: true },
   });
-  let sent = 0;
+  const batch: { to: string[]; subject: string; html: string }[] = [];
   for (const d of drivers) {
     // Owner-operators also get their own truck's inspection and registration reminders.
     const trucks = new Set(d.type === "OWNER_OPERATOR" ? [...d.ownedTrucks.map((t) => t.id), ...(d.truckId ? [d.truckId] : [])] : []);
     const ownsIt = (e: Entry) => (e.subject === "DRIVER" && e.subjectId === d.id) || (e.subject === "TRUCK" && !!e.subjectId && trucks.has(e.subjectId));
     const mine = all.filter((e) => ownsIt(e) && (DRIVER_DAYS.has(e.days) || (e.days < 0 && monday)));
     if (!mine.length) continue;
-    const r = await sendEmail({
+    batch.push({
       to: [d.email!.trim()],
       subject: mine.some((e) => e.days < 0) ? "Action needed: expired document" : "Reminder: a document is expiring soon",
       html: wrap(`Hi ${esc(d.name.split(" ")[0] ?? d.name)},`, `<p>Please renew and send us a copy:</p>${list(mine)}<p>Reply to this email or send it to the office.</p>`),
     });
-    if (!r.skipped) sent++;
   }
-  return { office, drivers: sent };
+  const r = await sendBatch(batch);
+  return { office, drivers: r.sent };
 }
