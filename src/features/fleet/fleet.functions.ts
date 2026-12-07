@@ -22,6 +22,6 @@ export const saveRecordFn = createServerFn({ method: "POST" })
   .middleware([requireRole("OWNER", "OFFICE")])
   .validator((d: unknown) => {
     const { entity, id, data } = saveInput.parse(d);
-    return { entity: entity as Entity, ...recordInput(entity).parse({ id, data }) };
+    return { entity: entity as Entity, ...recordInput(entity, !id).parse({ id, data }) };
   })
   .handler(async ({ data }) => ({ id: await repo.save(data.entity, data.id, data.data) }));

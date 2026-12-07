@@ -4,7 +4,7 @@ import { ENTITIES, FIELDS, type Entity, type Field } from "./fields";
 
 const blank = (v: unknown) => (v === "" || v === undefined ? null : v);
 
-function fieldSchema(f: Field): z.ZodTypeAny {
+function fieldSchema(f: Field, isNew: boolean): z.ZodTypeAny {
   let s: z.ZodTypeAny;
   switch (f.kind) {
     case "date":
@@ -22,13 +22,13 @@ function fieldSchema(f: Field): z.ZodTypeAny {
     default:
       s = z.preprocess(blank, z.string().trim().max(f.kind === "textarea" ? 4000 : 200).nullable());
   }
-  return f.required ? s.refine((v) => v !== null, `${f.label} is required`) : s;
+  return f.required || (isNew && f.requiredNew) ? s.refine((v) => v !== null, `${f.label} is required`) : s;
 }
 
-export const recordInput = (entity: Entity) =>
+export const recordInput = (entity: Entity, isNew: boolean) =>
   z.object({
     id: z.string().uuid().optional(),
-    data: z.object(Object.fromEntries(FIELDS[entity].map((f) => [f.name, fieldSchema(f)]))),
+    data: z.object(Object.fromEntries(FIELDS[entity].filter((f) => !f.hidden).map((f) => [f.name, fieldSchema(f, isNew)]))),
   });
 
 export const saveInput = z.object({ entity: z.enum(ENTITIES), id: z.string().uuid().optional(), data: z.record(z.string(), z.unknown()) });

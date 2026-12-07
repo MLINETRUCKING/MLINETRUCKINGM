@@ -286,6 +286,7 @@ function RecordForm({
                 .filter(
                   (f) =>
                     f.group === g &&
+                    !f.hidden &&
                     (!f.when || f.when.is.includes(values[f.when.field] || "")),
                 )
                 .map((f) => (
@@ -295,11 +296,12 @@ function RecordForm({
                   >
                     <span className="text-[12px] text-muted-foreground">
                       {f.label}
-                      {f.required ? " *" : ""}
+                      {f.required || (!row && f.requiredNew) ? " *" : ""}
                     </span>
                     {f.kind === "select" || f.kind === "rel" ? (
                       <select
                         className={inputCls}
+                        required={f.required || (!row && f.requiredNew)}
                         value={values[f.name]}
                         onChange={(e) => set(f.name, e.target.value)}
                       >
@@ -335,7 +337,7 @@ function RecordForm({
                               : "text"
                         }
                         step={f.kind === "number" ? "any" : undefined}
-                        required={f.required}
+                        required={f.required || (!row && f.requiredNew)}
                         value={values[f.name]}
                         onChange={(e) => set(f.name, e.target.value)}
                       />

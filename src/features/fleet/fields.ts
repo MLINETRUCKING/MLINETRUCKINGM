@@ -16,6 +16,10 @@ export interface Field {
   column?: boolean;
   /** Form section heading. */
   group: string;
+  /** Required when creating a record (older records may lack it). */
+  requiredNew?: boolean;
+  /** Not shown in the form (set by the server). */
+  hidden?: boolean;
   /** Only show when another field has one of these values. */
   when?: { field: string; is: readonly string[] };
 }
@@ -91,12 +95,21 @@ export const BROKER_FIELDS: Field[] = [
 
 export const LOAD_STATUS = [["BOOKED", "Booked"], ["IN_TRANSIT", "In transit"], ["DELIVERED", "Delivered"], ["INVOICED", "Invoiced"], ["PAID", "Paid"], ["CANCELLED", "Cancelled"]] as const;
 
+export const US_STATES = [
+  "AL","AK","AZ","AR","CA","CO","CT","DE","DC","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO",
+  "MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY",
+].map((s) => [s, s] as const);
+
 export const LOAD_FIELDS: Field[] = [
   { name: "loadNumber", label: "Load #", kind: "text", required: true, column: true, group: "Load" },
   { name: "poNumber", label: "PO #", kind: "text", group: "Load" },
   { name: "brokerId", label: "Broker", kind: "rel", rel: "broker", column: true, group: "Load" },
   { name: "bookedBy", label: "Booked by", kind: "text", group: "Load" },
-  { name: "lane", label: "Lane (e.g. IN-NC)", kind: "text", column: true, group: "Load" },
+  { name: "lane", label: "Route", kind: "text", column: true, hidden: true, group: "Load" },
+  { name: "pickupCity", label: "Pickup city", kind: "text", requiredNew: true, group: "Route" },
+  { name: "pickupState", label: "Pickup state", kind: "select", options: US_STATES, requiredNew: true, group: "Route" },
+  { name: "deliveryCity", label: "Delivery city", kind: "text", requiredNew: true, group: "Route" },
+  { name: "deliveryState", label: "Delivery state", kind: "select", options: US_STATES, requiredNew: true, group: "Route" },
   { name: "pickupDate", label: "Pickup", kind: "date", column: true, group: "Load" },
   { name: "deliveryDate", label: "Delivery", kind: "date", group: "Load" },
   { name: "driverId", label: "Driver", kind: "rel", rel: "driver", column: true, group: "Assignment" },

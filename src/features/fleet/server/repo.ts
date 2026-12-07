@@ -9,6 +9,7 @@ type Row = Record<string, unknown>;
 function toDb(entity: Entity, data: Row) {
   const out: Row = {};
   for (const f of FIELDS[entity]) {
+    if (f.hidden) continue;
     const v = data[f.name];
     if (f.kind === "date") out[f.name] = v ? new Date(`${v}T00:00:00Z`) : null;
     else if ((entity === "driver" && f.name === "active") || f.name === "doNotUse" || f.name === "reefer") out[f.name] = f.name === "active" ? v !== "false" : v === "true";
@@ -17,6 +18,8 @@ function toDb(entity: Entity, data: Row) {
   }
   // enums and required numbers must not be null: let the column default apply instead
   for (const [k, v] of Object.entries(out)) if (v === null && FIELDS[entity].find((f) => f.name === k)?.kind === "select") delete out[k];
+  // Lane stays the short state pair ("OH-PA") used by reports; it follows the route fields.
+  if (entity === "load" && out.pickupState && out.deliveryState) out.lane = `${out.pickupState}-${out.deliveryState}`;
   return out;
 }
 
@@ -37,6 +40,8 @@ function toJson(entity: Entity, row: Row): Record<string, Json> {
     if (typeof out.state === "string") out.state = out.state.toUpperCase();
   }
   if (entity === "load") {
+    const end = (c: Json, st: Json) => (c && st ? `${c}, ${st}` : (st ?? c));
+    if (out.pickupState || out.pickupCity) out.lane = `${end(out.pickupCity, out.pickupState) ?? "?"} → ${end(out.deliveryCity, out.deliveryState) ?? "?"}`;
     const loaded = Number(out.loadedMiles) || 0;
     const dh = Number(out.deadheadMiles) || 0;
     const total = loaded + dh;

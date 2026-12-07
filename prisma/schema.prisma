@@ -377,6 +377,10 @@ model Load {
   trailer       Trailer?    @relation(fields: [trailerId], references: [id], onDelete: SetNull)
   bookedBy      String?
   lane          String?
+  pickupCity    String?
+  pickupState   String?
+  deliveryCity  String?
+  deliveryState String?
   pickupDate    DateTime?   @db.Date
   deliveryDate  DateTime?   @db.Date
   rate          Decimal     @default(0) @db.Decimal(12, 2)
