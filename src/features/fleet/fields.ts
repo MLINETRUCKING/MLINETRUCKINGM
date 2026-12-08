@@ -102,7 +102,8 @@ export const US_STATES = [
 ].map((s) => [s, s] as const);
 
 export const LOAD_FIELDS: Field[] = [
-  { name: "loadNumber", label: "Load #", kind: "text", required: true, column: true, group: "Load" },
+  { name: "loadNumber", label: "Company load #", kind: "text", required: true, column: true, group: "Load" },
+  { name: "brokerLoadNumber", label: "Broker load #", kind: "text", column: true, group: "Load" },
   { name: "poNumber", label: "PO #", kind: "text", group: "Load" },
   { name: "brokerId", label: "Broker", kind: "rel", rel: "broker", column: true, group: "Load" },
   { name: "bookedBy", label: "Booked by", kind: "text", group: "Load" },
