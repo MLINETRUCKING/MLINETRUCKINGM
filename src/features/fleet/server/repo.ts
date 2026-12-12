@@ -85,13 +85,13 @@ export async function save(entity: Entity, id: string | undefined, data: Row) {
 /** Pick lists for relation fields, one query each. */
 export async function options() {
   const [driver, truck, trailer, broker] = await Promise.all([
-    db().driver.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db().driver.findMany({ select: { id: true, name: true, truckId: true }, orderBy: { name: "asc" } }),
     db().truck.findMany({ select: { id: true, unit: true }, orderBy: { unit: "asc" } }),
     db().trailer.findMany({ select: { id: true, unit: true }, orderBy: { unit: "asc" } }),
     db().broker.findMany({ select: { id: true, name: true, doNotUse: true }, orderBy: { name: "asc" } }),
   ]);
   return {
-    driver: driver.map((d) => ({ id: d.id, label: d.name })),
+    driver: driver.map((d) => ({ id: d.id, label: d.name, truckId: d.truckId })),
     truck: truck.map((t) => ({ id: t.id, label: t.unit })),
     trailer: trailer.map((t) => ({ id: t.id, label: t.unit })),
     broker: broker.map((b) => ({ id: b.id, label: b.doNotUse ? `⚠ ${b.name} (do not use)` : b.name })),

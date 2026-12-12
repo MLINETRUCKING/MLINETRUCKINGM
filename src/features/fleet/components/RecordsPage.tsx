@@ -3,17 +3,18 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
-import { useState } from "react";
+import { Plus, Search, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { PageTitle } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { SplitView } from "@/components/layout/SplitView";
 import { canWrite, type Role } from "@/features/auth/roles";
 import { RecordDetail } from "@/features/records/components/RecordDetail";
 
-import { COMPUTED, defaults, FIELDS, type Entity, type Field } from "../fields";
+import { COMPUTED, defaults, FIELDS, LOAD_STATUS, type Entity, type Field } from "../fields";
 import { saveRecordFn } from "../fleet.functions";
 import { recordsQuery } from "../fleet.query";
 
@@ -29,7 +30,16 @@ const TITLES: Record<Entity, [string, string]> = {
   fuel: ["Fuel", "fuel purchase"],
 };
 
-type Options = Record<string, { id: string; label: string }[]>;
+type Options = Record<string, { id: string; label: string; truckId?: string | null }[]>;
+
+/** Text a row shows for a field, used by search. */
+function cellText(f: Field, row: Row, options: Options) {
+  const v = row[f.name];
+  if (v == null) return "";
+  if (f.kind === "rel") return options[f.rel!]?.find((o) => o.id === v)?.label ?? "";
+  if (f.kind === "select") return f.options?.find((o) => o[0] === v)?.[1] ?? String(v);
+  return String(v);
+}
 
 /** Only expiry dates get the due-soon / overdue colouring. */
 const EXPIRY = new Set(["cdlExpires", "medicalExpires", "annualInspection", "registrationExpires", "insuranceExpires", "rentalEnds"]);
@@ -86,6 +96,25 @@ export function RecordsPage({
   const extra = slim ? [] : (COMPUTED[entity] ?? []);
   const [title, noun] = TITLES[entity];
   const writer = canWrite(role) && role !== "DRIVER";
+  const options = data.options as Options;
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const rows = useMemo(() => {
+    const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const fields = FIELDS[entity];
+    return (data.rows as Row[]).filter((r) => {
+      if (status && r.status !== status) return false;
+      const d = typeof r.pickupDate === "string" ? r.pickupDate : "";
+      if (from && (!d || d < from)) return false;
+      if (to && (!d || d > to)) return false;
+      if (!terms.length) return true;
+      const hay = fields.map((f) => cellText(f, r, options)).join(" ").toLowerCase();
+      return terms.every((t) => hay.includes(t));
+    });
+  }, [data.rows, q, status, from, to, entity, options]);
+  const filtered = q || status || from || to;
 
   return (
     <>
@@ -104,6 +133,49 @@ export function RecordsPage({
         }
       />
       {tabs}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <label className="relative min-w-[220px] flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={entity === "load" ? "Search load #, broker, driver, city…" : `Search ${noun}s…`}
+            className="w-full rounded-[10px] border-0 bg-card py-2 pl-9 pr-3 text-[14px] outline-none focus:ring-2 focus:ring-ring"
+          />
+        </label>
+        {entity === "load" ? (
+          <>
+            <div className="flex flex-wrap gap-1">
+              {[["", "All"] as const, ...LOAD_STATUS].map(([v, l]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setStatus(v)}
+                  className={`rounded-full px-3 py-1 text-[12px] ${status === v ? "bg-foreground text-background" : "bg-card text-muted-foreground hover:bg-accent"}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1 text-[12px] text-muted-foreground">
+              Pickup
+              <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Pickup from" className="rounded-[10px] border-0 bg-card px-2 py-1 text-[13px] outline-none focus:ring-2 focus:ring-ring" />
+              to
+              <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Pickup to" className="rounded-[10px] border-0 bg-card px-2 py-1 text-[13px] outline-none focus:ring-2 focus:ring-ring" />
+            </div>
+          </>
+        ) : null}
+        {filtered ? (
+          <button
+            type="button"
+            onClick={() => { setQ(""); setStatus(""); setFrom(""); setTo(""); }}
+            className="flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground"
+          >
+            <X className="size-3.5" /> Clear ({rows.length} shown)
+          </button>
+        ) : null}
+      </div>
       <SplitView
         id={entity}
         left={
@@ -130,18 +202,19 @@ export function RecordsPage({
                 </tr>
               </thead>
               <tbody>
-                {data.rows.length === 0 ? (
+                {rows.length === 0 ? (
                   <tr>
                     <td
                       colSpan={cols.length + extra.length}
                       className="px-4 py-12 text-center text-muted-foreground"
                     >
-                      No {noun}s yet.
-                      {writer ? ` Add the first one with “New ${noun}”.` : ""}
+                      {filtered
+                        ? `No ${noun}s match.`
+                        : `No ${noun}s yet.${writer ? ` Add the first one with “New ${noun}”.` : ""}`}
                     </td>
                   </tr>
                 ) : (
-                  (data.rows as Row[]).map((r) => (
+                  rows.map((r) => (
                     <tr
                       key={r.id}
                       onClick={() => setEditing(r)}
@@ -152,7 +225,7 @@ export function RecordsPage({
                           <Cell
                             f={c}
                             row={r}
-                            options={data.options as Options}
+                            options={options}
                           />
                           {i === 0 && detail ? (
                             <span onClick={(e) => e.stopPropagation()}>
@@ -199,7 +272,8 @@ export function RecordsPage({
                   <RecordForm
                     entity={entity}
                     row={editing}
-                    options={data.options as Options}
+                    options={options}
+                    rows={data.rows as Row[]}
                     readOnly={!writer}
                     onDone={() => setEditing(null)}
                   />
@@ -211,7 +285,8 @@ export function RecordsPage({
               key={editing === "new" ? "new" : editing.id}
               entity={entity}
               row={editing === "new" ? null : editing}
-              options={data.options as Options}
+              options={options}
+              rows={data.rows as Row[]}
               readOnly={!writer}
               onDone={() => setEditing(null)}
             />
@@ -229,12 +304,14 @@ function RecordForm({
   entity,
   row,
   options,
+  rows,
   onDone,
   readOnly,
 }: {
   entity: Entity;
   row: Row | null;
   options: Options;
+  rows: Row[];
   onDone: () => void;
   readOnly?: boolean;
 }) {
@@ -249,13 +326,45 @@ function RecordForm({
     );
     return row ? v : { ...v, ...defaults(entity) };
   });
-  // New driver: switching company <-> owner-operator resets the pay defaults.
-  const set = (name: string, value: string) =>
-    setValues((v) =>
-      !row && entity === "driver" && name === "type"
-        ? { ...v, ...defaults(entity, { ...v, type: value }) }
-        : { ...v, [name]: value },
-    );
+  const [dirty, setDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // Warn before closing the tab with unsaved changes.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  // Cities already used on loads, for type-ahead.
+  const cities = useMemo(
+    () =>
+      entity === "load"
+        ? [...new Set(rows.flatMap((r) => [r.pickupCity, r.deliveryCity]).filter((c): c is string => typeof c === "string" && c !== ""))].sort()
+        : [],
+    [entity, rows],
+  );
+  const set = (name: string, value: string) => {
+    setDirty(true);
+    setValues((v) => {
+      // New driver: switching company <-> owner-operator resets the pay defaults.
+      if (!row && entity === "driver" && name === "type")
+        return { ...v, ...defaults(entity, { ...v, type: value }) };
+      // Load: picking a driver fills their truck and last-used trailer when empty.
+      if (entity === "load" && name === "driverId" && value) {
+        const truck = options.driver?.find((d) => d.id === value)?.truckId ?? "";
+        const last = rows
+          .filter((r) => r.driverId === value && r.trailerId)
+          .sort((a, b) => String(b.pickupDate ?? "").localeCompare(String(a.pickupDate ?? "")))[0];
+        return {
+          ...v,
+          driverId: value,
+          truckId: v.truckId || truck,
+          trailerId: v.trailerId || String(last?.trailerId ?? ""),
+        };
+      }
+      return { ...v, [name]: value };
+    });
+  };
   const save = useMutation({
     mutationFn: () =>
       saveRecordFn({ data: { entity, id: row?.id, data: values } }),
@@ -275,8 +384,21 @@ function RecordForm({
         e.preventDefault();
         save.mutate();
       }}
+      onKeyDown={(e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          if (!readOnly) e.currentTarget.requestSubmit();
+        }
+      }}
       className="space-y-6"
     >
+      {cities.length ? (
+        <datalist id="load-cities">
+          {cities.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+      ) : null}
       <fieldset disabled={readOnly} className="space-y-6">
         {groups.map((g) => (
           <fieldset key={g}>
@@ -298,22 +420,26 @@ function RecordForm({
                       {f.label}
                       {f.required || (!row && f.requiredNew) ? " *" : ""}
                     </span>
-                    {f.kind === "select" || f.kind === "rel" ? (
+                    {f.kind === "rel" ? (
+                      <Combobox
+                        options={options[f.rel!] ?? []}
+                        value={values[f.name]}
+                        onChange={(v) => set(f.name, v)}
+                        required={f.required || (!row && f.requiredNew)}
+                        disabled={readOnly}
+                        placeholder={`Type to search ${f.label.toLowerCase()}…`}
+                      />
+                    ) : f.kind === "select" ? (
                       <select
                         className={inputCls}
                         required={f.required || (!row && f.requiredNew)}
                         value={values[f.name]}
                         onChange={(e) => set(f.name, e.target.value)}
                       >
-                        {f.kind === "rel" || !f.required ? (
+                        {!f.required ? (
                           <option value="">—</option>
                         ) : null}
-                        {(f.kind === "rel"
-                          ? (options[f.rel!] ?? []).map(
-                              (o) => [o.id, o.label] as const,
-                            )
-                          : f.options!
-                        ).map(([v, l]) => (
+                        {f.options!.map(([v, l]) => (
                           <option key={v} value={v}>
                             {l}
                           </option>
@@ -337,6 +463,7 @@ function RecordForm({
                               : "text"
                         }
                         step={f.kind === "number" ? "any" : undefined}
+                        list={f.name === "pickupCity" || f.name === "deliveryCity" ? "load-cities" : undefined}
                         required={f.required || (!row && f.requiredNew)}
                         value={values[f.name]}
                         onChange={(e) => set(f.name, e.target.value)}
@@ -349,10 +476,23 @@ function RecordForm({
         ))}
       </fieldset>
       {readOnly ? null : (
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onDone}>
-            Cancel
-          </Button>
+        <div className="sticky bottom-0 z-20 -mx-1 flex items-center justify-end gap-2 rounded-[12px] bg-card/95 px-3 py-2 shadow-[0_-1px_0_var(--border)] backdrop-blur">
+          <span className="mr-auto text-[12px] text-muted-foreground">
+            {dirty ? "Unsaved changes" : "Ctrl+S to save"}
+          </span>
+          {confirmDiscard ? (
+            <Button type="button" variant="ghost" className="text-destructive" onClick={onDone}>
+              Discard changes
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => (dirty ? setConfirmDiscard(true) : onDone())}
+            >
+              Cancel
+            </Button>
+          )}
           <Button
             type="submit"
             disabled={save.isPending}
