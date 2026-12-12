@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { PageTitle } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CompanyForm } from "@/features/billing/components/CompanyForm";
 import { ROLE_LABEL, ROLES, type Role } from "@/features/auth/roles";
 import { createUserFn, listUsersFn, resetPasswordFn, updateUserFn } from "@/features/users/users.functions";
 
@@ -90,6 +91,7 @@ function Settings() {
           <p className="rounded-[10px] bg-primary px-4 py-3 font-mono text-[18px] text-primary-foreground select-all">{secret?.password}</p>
         </DialogContent>
       </Dialog>
+      <CompanyForm />
     </>
   );
 }

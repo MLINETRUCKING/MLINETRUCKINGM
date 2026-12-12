@@ -65,8 +65,10 @@ export function StatementView({ id, role, embedded, onDeleted }: { id: string; r
           </Link>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" onClick={() => window.print()} className="rounded-[10px] bg-card">
-            <Printer className="size-4" /> Print / PDF
+          <Button asChild variant="ghost" className="rounded-[10px] bg-card">
+            <a href={`/print/statement/${id}`} target="_blank" rel="noreferrer">
+              <Printer className="size-4" /> Print / PDF
+            </a>
           </Button>
           {office && s.status === "DRAFT" ? (
             <>

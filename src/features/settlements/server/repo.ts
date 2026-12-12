@@ -2,7 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db.server";
 import type { Role } from "@/features/auth/roles";
 
-import { ADDS } from "../kinds";
+import { ADDS, kindLabel } from "../kinds";
 
 const D = (v: Prisma.Decimal | number | string | null | undefined) => new Prisma.Decimal(v ?? 0);
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -260,4 +260,109 @@ export async function saveDeduction(input: { id?: string; driverId: string; kind
 
 export async function deleteDeduction(id: string) {
   await db().driverDeduction.delete({ where: { id } });
+}
+
+/** Everything the printed driver statement needs, including year-to-date totals. */
+export async function report(id: string, user: { id: string; role: Role }) {
+  const s = await db().settlement.findUnique({
+    where: { id },
+    include: {
+      driver: { select: { name: true, userId: true, address: true, phone: true, email: true, payType: true, payRate: true } },
+      loads: { orderBy: { pickupDate: "asc" } },
+      lines: { orderBy: [{ date: "asc" }, { kind: "asc" }] },
+    },
+  });
+  if (!s) return null;
+  if (user.role === "DRIVER" && (s.driver.userId !== user.id || s.status === "DRAFT")) return null;
+  const year = s.periodEnd.getUTCFullYear();
+  // Year to date: this statement plus approved/paid ones ending earlier in the same calendar year.
+  const ytdWhere: Prisma.SettlementWhereInput = {
+    driverId: s.driverId,
+    periodEnd: { gte: day(`${year}-01-01`), lte: s.periodEnd },
+    OR: [{ id: s.id }, { status: { in: ["APPROVED", "PAID"] } }],
+  };
+  const [company, ytdPay, ytdLines] = await Promise.all([
+    db().company.findUnique({ where: { id: 1 } }),
+    db().settlement.aggregate({ where: ytdWhere, _sum: { driverPay: true } }),
+    db().settlementLine.groupBy({ by: ["kind"], where: { settlement: ytdWhere }, _sum: { amount: true } }),
+  ]);
+  type L = (typeof s.loads)[number];
+  const r = s.driver.payRate;
+  const place = (city: string | null, st: string | null) => [city, st].filter(Boolean).join(", ");
+  const route = (l: L) =>
+    l.pickupCity || l.deliveryCity ? `${place(l.pickupCity, l.pickupState)} to ${place(l.deliveryCity, l.deliveryState)}` : (l.lane ?? "");
+  const base =
+    s.driver.payType === "PERCENT" ? `Base Pay ${r.toString()}%` : s.driver.payType === "PER_MILE" ? `$${r.toString()} / mile` : "Flat per load";
+  const pay = (l: L) => {
+    const gross = D(l.rate).add(D(l.detention)).add(D(l.extras));
+    const basePay =
+      s.driver.payType === "PERCENT" ? D(l.rate).mul(r).div(100) : s.driver.payType === "PER_MILE" ? D(l.loadedMiles ?? 0).mul(r) : r;
+    const accessory = s.driver.payType === "PERCENT" ? D(l.detention).add(D(l.extras)).mul(r).div(100) : D(0);
+    return { gross, basePay, accessory };
+  };
+  const additions = s.lines.filter((l) => ADDS.has(l.kind));
+  const advances = s.lines.filter((l) => l.kind === "ADVANCE");
+  const deductions = s.lines.filter((l) => !ADDS.has(l.kind) && l.kind !== "ADVANCE");
+  const sum = (ls: typeof s.lines) => ls.reduce((a, l) => a.add(D(l.amount)), D(0));
+  const grossEarnings = D(s.driverPay).add(sum(additions));
+  const ded = sum(deductions);
+  const adv = sum(advances);
+  const ytdAdds = ytdLines.filter((g) => ADDS.has(g.kind)).reduce((a, g) => a.add(D(g._sum.amount)), D(0));
+  const ytdGross = D(ytdPay._sum.driverPay).add(ytdAdds);
+  const ytdDed = ytdLines.filter((g) => !ADDS.has(g.kind) && g.kind !== "ADVANCE");
+  const ytdAdv = ytdLines.filter((g) => g.kind === "ADVANCE").reduce((a, g) => a.add(D(g._sum.amount)), D(0));
+  const ytdDedTotal = ytdDed.reduce((a, g) => a.add(D(g._sum.amount)), D(0));
+  const f = (d: Prisma.Decimal) => d.toFixed(2);
+  const usDate = (d: Date | null) => {
+    const x = iso(d);
+    return x ? `${x.slice(5, 7)}/${x.slice(8, 10)}/${x.slice(0, 4)}` : null;
+  };
+  const memo = (desc: string | null, date: Date | null) => [desc, usDate(date)].filter(Boolean).join(" · ");
+  const lineOut = (l: (typeof s.lines)[number]) => ({ category: kindLabel(l.kind), memo: memo(l.description, l.date), amount: f(D(l.amount)) });
+  return {
+    number: s.number,
+    status: s.status,
+    periodStart: iso(s.periodStart)!,
+    periodEnd: iso(s.periodEnd)!,
+    payDate: iso(s.payDate ?? s.paidAt),
+    notes: s.notes,
+    company: company ? { name: company.name, address: company.address, phone: company.phone, email: company.email, mc: company.mc, dot: company.dot } : null,
+    driver: { name: s.driver.name, address: s.driver.address, phone: s.driver.phone, email: s.driver.email },
+    summary: {
+      grossEarnings: f(grossEarnings),
+      deductions: f(ded),
+      netEarnings: f(grossEarnings.sub(ded)),
+      advances: f(adv),
+      netPay: f(grossEarnings.sub(ded).sub(adv)),
+    },
+    loads: s.loads.map((l) => {
+      const p = pay(l);
+      return {
+        trip: l.loadNumber,
+        brokerLoad: l.brokerLoadNumber,
+        date: iso(l.pickupDate),
+        route: route(l),
+        pickup: place(l.pickupCity, l.pickupState),
+        delivery: place(l.deliveryCity, l.deliveryState),
+        details: base,
+        grossRevenue: f(p.gross),
+        driverPay: f(p.basePay),
+        accessory: f(p.accessory),
+        amount: f(p.basePay.add(p.accessory)),
+      };
+    }),
+    additions: additions.map((l) => ({ date: iso(l.date), memo: l.description ?? kindLabel(l.kind), amount: f(D(l.amount)) })),
+    grossRevenue: f(D(s.gross)),
+    deductionLines: deductions.map(lineOut),
+    deductionSubtotal: f(ded),
+    advanceLines: advances.map(lineOut),
+    ytd: {
+      year,
+      gross: f(ytdGross),
+      deductions: ytdDed.map((g) => ({ category: kindLabel(g.kind), amount: f(D(g._sum.amount)) })),
+      deductionTotal: f(ytdDedTotal),
+      net: f(ytdGross.sub(ytdDedTotal)),
+      advances: f(ytdAdv),
+    },
+  };
 }

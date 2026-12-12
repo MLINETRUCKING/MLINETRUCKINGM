@@ -113,3 +113,12 @@ export const deleteDeductionFn = createServerFn({ method: "POST" })
     await repo.deleteDeduction(data.id);
     return { ok: true };
   });
+
+export const statementReportFn = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .validator((d: unknown) => id.parse(d))
+  .handler(async ({ data, context }) => {
+    const r = await repo.report(data.id, context.user);
+    if (!r) throw new AccessError("Statement not found.");
+    return r;
+  });

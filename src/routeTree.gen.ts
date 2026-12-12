@@ -26,6 +26,7 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronRemindersRouteImport } from './routes/api/cron/reminders'
 import { Route as ApiDocumentsIdRouteImport } from './routes/api/documents/$id'
 import { Route as ApiReportsKindRouteImport } from './routes/api/reports/$kind'
+import { Route as PrintStatementIdRouteImport } from './routes/print.statement.$id'
 import { Route as AppFleetKindIdRouteImport } from './routes/_app/fleet.$kind.$id'
 
 const AppRouteRoute = AppRouteRouteImport.update({
@@ -112,6 +113,11 @@ const ApiReportsKindRoute = ApiReportsKindRouteImport.update({
   path: '/api/reports/$kind',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrintStatementIdRoute = PrintStatementIdRouteImport.update({
+  id: '/print/statement/$id',
+  path: '/print/statement/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppFleetKindIdRoute = AppFleetKindIdRouteImport.update({
   id: '/$kind/$id',
   path: '/$kind/$id',
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/api/cron/reminders': typeof ApiCronRemindersRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/reports/$kind': typeof ApiReportsKindRoute
+  '/print/statement/$id': typeof PrintStatementIdRoute
   '/settlements/': typeof AppSettlementsIndexRoute
   '/fleet/$kind/$id': typeof AppFleetKindIdRoute
 }
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/api/cron/reminders': typeof ApiCronRemindersRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/reports/$kind': typeof ApiReportsKindRoute
+  '/print/statement/$id': typeof PrintStatementIdRoute
   '/settlements': typeof AppSettlementsIndexRoute
   '/fleet/$kind/$id': typeof AppFleetKindIdRoute
 }
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/api/cron/reminders': typeof ApiCronRemindersRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/reports/$kind': typeof ApiReportsKindRoute
+  '/print/statement/$id': typeof PrintStatementIdRoute
   '/_app/settlements/': typeof AppSettlementsIndexRoute
   '/_app/fleet/$kind/$id': typeof AppFleetKindIdRoute
 }
@@ -195,6 +204,7 @@ export interface FileRouteTypes {
     | '/api/cron/reminders'
     | '/api/documents/$id'
     | '/api/reports/$kind'
+    | '/print/statement/$id'
     | '/settlements/'
     | '/fleet/$kind/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/api/cron/reminders'
     | '/api/documents/$id'
     | '/api/reports/$kind'
+    | '/print/statement/$id'
     | '/settlements'
     | '/fleet/$kind/$id'
   id:
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/api/cron/reminders'
     | '/api/documents/$id'
     | '/api/reports/$kind'
+    | '/print/statement/$id'
     | '/_app/settlements/'
     | '/_app/fleet/$kind/$id'
   fileRoutesById: FileRoutesById
@@ -245,6 +257,7 @@ export interface RootRouteChildren {
   ApiCronRemindersRoute: typeof ApiCronRemindersRoute
   ApiDocumentsIdRoute: typeof ApiDocumentsIdRoute
   ApiReportsKindRoute: typeof ApiReportsKindRoute
+  PrintStatementIdRoute: typeof PrintStatementIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -368,6 +381,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiReportsKindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/print/statement/$id': {
+      id: '/print/statement/$id'
+      path: '/print/statement/$id'
+      fullPath: '/print/statement/$id'
+      preLoaderRoute: typeof PrintStatementIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/fleet/$kind/$id': {
       id: '/_app/fleet/$kind/$id'
       path: '/$kind/$id'
@@ -439,6 +459,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronRemindersRoute: ApiCronRemindersRoute,
   ApiDocumentsIdRoute: ApiDocumentsIdRoute,
   ApiReportsKindRoute: ApiReportsKindRoute,
+  PrintStatementIdRoute: PrintStatementIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
