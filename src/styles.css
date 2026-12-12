@@ -47,11 +47,11 @@
 :root {
   --radius: 12px;
 
-  /* Convox-style: cool pale grey ground, slightly deeper grey cards, no borders */
-  --background: #e9ecec;
+  /* Cool pale grey ground, white cards with a hairline edge so they stand out */
+  --background: #e6eaea;
   --foreground: #1c1f1f;
 
-  --card: #dfe3e3;
+  --card: #ffffff;
   --card-foreground: #1c1f1f;
   --popover: #f2f4f4;
   --popover-foreground: #1c1f1f;
@@ -76,7 +76,7 @@
   --destructive-foreground: #ffffff;
 
   --success: #6f8f1f;
-  --border: #d3d8d8;
+  --border: #d6dcdc;
   --input: #c9cfcf;
   --ring: #c4d64a;
   --subtle: #e4e8e8;
@@ -255,4 +255,15 @@
   border-radius: 10px;
   background: var(--color-accent);
   color: var(--color-foreground);
+}
+
+/* Cards: hairline edge + soft shadow so they read clearly on the grey ground. */
+.bg-card {
+  box-shadow: 0 0 0 1px var(--border), 0 1px 3px rgb(16 24 24 / 0.06);
+}
+.dark .bg-card {
+  box-shadow: 0 0 0 1px #2b3030;
+}
+@media print {
+  .bg-card { box-shadow: none; }
 }

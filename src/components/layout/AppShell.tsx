@@ -37,16 +37,16 @@ const ICONS: Record<string, LucideIcon> = {
   "/settings": Settings,
 };
 
-/** Convox-style shell: icon rail on the left, section tabs centered on top, no borders. */
+/** Shell: one navigation, the icon rail on the left (desktop) or a menu drawer (phones). */
 export function AppShell({ user, children }: { user: SessionUser; children: ReactNode }) {
   const nav = SECTIONS.filter((s) => canSee(user.role, s));
   return (
-    <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[76px] flex-col items-center py-6 lg:flex">
+    <div className="min-h-screen bg-background lg:h-screen lg:overflow-hidden">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[84px] flex-col items-center overflow-y-auto py-6 lg:flex">
         <Link to="/" aria-label="Home" className="mb-8 grid size-10 place-items-center rounded-[12px] bg-primary text-[18px] font-semibold text-primary-foreground">
           M
         </Link>
-        <nav className="flex flex-1 flex-col gap-2">
+        <nav className="flex flex-1 flex-col items-center gap-3">
           {nav.map((s) => {
             const Icon = ICONS[s.to];
             return (
@@ -54,12 +54,14 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
                 key={s.to}
                 to={s.to}
                 title={s.label}
-                aria-label={s.label}
                 activeOptions={{ exact: s.to === "/" }}
-                activeProps={{ className: "!bg-secondary !text-foreground" }}
-                className="grid size-10 place-items-center rounded-[12px] bg-card text-muted-foreground transition-colors hover:text-foreground"
+                activeProps={{ className: "is-active" }}
+                className="group flex w-[68px] flex-col items-center gap-1 text-[10px] text-muted-foreground transition-colors hover:text-foreground [&.is-active]:text-foreground"
               >
-                <Icon className="size-[18px]" strokeWidth={1.5} />
+                <span className="grid size-10 place-items-center rounded-[12px] bg-card group-[.is-active]:!bg-primary group-[.is-active]:text-primary-foreground">
+                  <Icon className="size-[18px]" strokeWidth={1.5} />
+                </span>
+                {s.label}
               </Link>
             );
           })}
@@ -67,30 +69,17 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
         <Account user={user} />
       </aside>
 
-      <div className="lg:pl-[76px]">
-        <header className="flex items-center gap-3 px-4 pt-5 lg:px-6">
+      <div className="lg:h-screen lg:pl-[84px]">
+        <header className="flex items-center gap-3 px-4 pt-5 lg:hidden">
           <Link to="/" className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary font-semibold text-primary-foreground lg:hidden">
             M
           </Link>
           <MobileNav nav={nav} />
-          <nav className="mx-auto hidden max-w-full gap-1.5 overflow-x-auto lg:flex">
-            {nav.map((s) => (
-              <Link
-                key={s.to}
-                to={s.to}
-                activeOptions={{ exact: s.to === "/" }}
-                activeProps={{ className: "!bg-secondary !text-foreground" }}
-                className="shrink-0 rounded-[10px] bg-card px-4 py-2 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
-              >
-                {s.label}
-              </Link>
-            ))}
-          </nav>
           <div className="ml-auto shrink-0 lg:hidden">
             <Account user={user} compact />
           </div>
         </header>
-        <main className="px-4 py-8 lg:px-6">{children}</main>
+        <main className="px-4 py-8 lg:h-screen lg:overflow-y-auto lg:px-6 lg:py-6">{children}</main>
       </div>
     </div>
   );
