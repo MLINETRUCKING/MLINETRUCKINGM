@@ -66,7 +66,7 @@ export function SplitView({
   return (
     <>
       {/* Desktop: both panels fill the screen height and scroll on their own. */}
-      <div className="hidden h-[calc(100vh-8.5rem)] min-h-[420px] md:block">
+      <div className="hidden h-[calc(100vh-8.5rem)] min-h-[420px] md:block lg:h-auto lg:min-h-[420px] lg:flex-1 lg:basis-0">
         {right === null ? (
           <div className="h-full overflow-y-auto rounded-[16px]">{left}</div>
         ) : (

@@ -79,7 +79,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
             <Account user={user} compact />
           </div>
         </header>
-        <main className="px-4 py-8 lg:h-screen lg:overflow-y-auto lg:px-6 lg:py-6">{children}</main>
+        <main className="px-4 py-8 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto lg:px-6 lg:py-6">{children}</main>
       </div>
     </div>
   );

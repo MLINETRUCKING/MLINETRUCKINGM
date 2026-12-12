@@ -1,10 +1,14 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { toast } from "sonner";
 
 import { PageTitle } from "@/components/layout/AppShell";
+import { SplitView } from "@/components/layout/SplitView";
+import { money, STATUS_TONE } from "@/features/settlements/format";
+
+import { StatementView } from "./settlements.$id";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createSettlementFn } from "@/features/settlements/settlements.functions";
@@ -15,14 +19,15 @@ export const Route = createFileRoute("/_app/settlements/")({
   component: Settlements,
 });
 
-export const STATUS_TONE = { DRAFT: "bg-secondary", APPROVED: "bg-primary text-primary-foreground", PAID: "text-muted-foreground" } as const;
-export const money = (v: string | number) => Number(v).toLocaleString("en-US", { style: "currency", currency: "USD" });
+export { money, STATUS_TONE } from "@/features/settlements/format";
 const inputCls = "w-full rounded-[10px] border-0 bg-card px-3 py-2 text-[14px] outline-none focus:ring-2 focus:ring-ring";
 
 function Settlements() {
   const { data } = useSuspenseQuery(settlementsQuery());
   const { user } = Route.useRouteContext();
   const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const sel = data.rows.find((r) => r.id === selected);
   const office = user.role === "OWNER" || user.role === "OFFICE";
   return (
     <>
@@ -37,6 +42,18 @@ function Settlements() {
           ) : null
         }
       />
+      <SplitView
+        id="settlements"
+        title={sel ? `S-${sel.number} · ${sel.driver}` : undefined}
+        onClose={() => setSelected(null)}
+        right={
+          selected ? (
+            <Suspense fallback={<p className="py-8 text-center text-[13px] text-muted-foreground">Loading…</p>}>
+              <StatementView key={selected} id={selected} role={user.role} embedded onDeleted={() => setSelected(null)} />
+            </Suspense>
+          ) : null
+        }
+        left={
       <div className="overflow-x-auto rounded-[16px] bg-card p-2">
         <table className="w-full text-[13px]">
           <thead>
@@ -57,7 +74,7 @@ function Settlements() {
               </tr>
             ) : (
               data.rows.map((s) => (
-                <tr key={s.id} className="border-t border-border/70 hover:bg-accent/60">
+                <tr key={s.id} onClick={() => setSelected(s.id)} className={`cursor-pointer border-t border-border/70 hover:bg-accent/60 ${selected === s.id ? "bg-secondary" : ""}`}>
                   <td className="px-4 py-3">
                     <Link to="/settlements/$id" params={{ id: s.id }} className="underline-offset-2 hover:underline">
                       S-{s.number}
@@ -86,6 +103,8 @@ function Settlements() {
           </tbody>
         </table>
       </div>
+        }
+      />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="rounded-[16px] border-0 bg-background sm:max-w-md">
           <DialogHeader>

@@ -9,18 +9,25 @@ import { ADDS, kindLabel, LINE_KINDS } from "@/features/settlements/kinds";
 import { addLineFn, deleteSettlementFn, removeLineFn, setLoadFn, setStatusFn } from "@/features/settlements/settlements.functions";
 import { settlementQuery } from "@/features/settlements/settlements.query";
 
-import { money, STATUS_TONE } from "./settlements.index";
+import { money, STATUS_TONE } from "@/features/settlements/format";
+import type { Role } from "@/features/auth/roles";
 
 export const Route = createFileRoute("/_app/settlements/$id")({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(settlementQuery(params.id)),
-  component: Statement,
+  component: StatementPage,
 });
+
+function StatementPage() {
+  const { id } = Route.useParams();
+  const { user } = Route.useRouteContext();
+  return <StatementView id={id} role={user.role} />;
+}
 
 const inputCls = "w-full rounded-[10px] border-0 bg-card px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ring";
 
-function Statement() {
-  const { id } = Route.useParams();
-  const { user } = Route.useRouteContext();
+/** One statement; full page, or embedded in the settlements split view. */
+export function StatementView({ id, role, embedded, onDeleted }: { id: string; role: Role; embedded?: boolean; onDeleted?: () => void }) {
+  const user = { role };
   const { data: s } = useSuspenseQuery(settlementQuery(id));
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -40,16 +47,23 @@ function Statement() {
     mutationFn: () => deleteSettlementFn({ data: { id } }),
     onSuccess: async () => {
       await refresh();
-      await navigate({ to: "/settlements" });
+      if (onDeleted) onDeleted();
+      else await navigate({ to: "/settlements" });
     },
   });
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className={embedded ? "" : "mx-auto max-w-5xl"}>
       <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-2">
-        <Link to="/settlements" className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" /> Settlements
-        </Link>
+        {embedded ? (
+          <Link to="/settlements/$id" params={{ id }} className="text-[13px] text-muted-foreground hover:text-foreground">
+            Open full page
+          </Link>
+        ) : (
+          <Link to="/settlements" className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="size-4" /> Settlements
+          </Link>
+        )}
         <div className="flex flex-wrap gap-2">
           <Button variant="ghost" onClick={() => window.print()} className="rounded-[10px] bg-card">
             <Printer className="size-4" /> Print / PDF
