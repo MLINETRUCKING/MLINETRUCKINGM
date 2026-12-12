@@ -59,18 +59,18 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
   return (
     <div className="min-h-screen bg-background lg:flex lg:h-screen lg:gap-4 lg:overflow-hidden lg:p-4">
       <aside
-        className={`hidden shrink-0 flex-col overflow-y-auto rounded-[16px] bg-card p-3 transition-[width] duration-200 lg:flex ${open ? "w-[220px]" : "w-[72px] items-center"}`}
+        className={`hidden min-h-0 shrink-0 flex-col rounded-[16px] bg-card p-2.5 lg:flex ${open ? "w-[184px]" : "w-[64px] items-center"}`}
       >
-        <div className={`mb-6 flex items-center gap-2 ${open ? "justify-between" : "flex-col"}`}>
+        <div className={`mb-4 flex shrink-0 items-center gap-2 ${open ? "justify-between" : "flex-col"}`}>
           <Link to="/" aria-label="Home" className="flex items-center gap-2">
-            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-primary text-[18px] font-semibold text-primary-foreground">M</span>
-            {open ? <span className="text-[13px] leading-tight">M-Line Link<br />Operation</span> : null}
+            <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary text-[16px] font-semibold text-primary-foreground">M</span>
+            {open ? <span className="text-[12px] leading-tight">M-Line</span> : null}
           </Link>
           <button type="button" onClick={toggle} aria-label={open ? "Collapse menu" : "Expand menu"} title={open ? "Collapse menu" : "Expand menu"} className="grid size-8 place-items-center rounded-[10px] text-muted-foreground hover:bg-secondary hover:text-foreground">
             {open ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
           </button>
         </div>
-        <nav className="flex flex-1 flex-col gap-1">
+        <nav className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
           {nav.map((s) => {
             const Icon = ICONS[s.to];
             return (
@@ -80,15 +80,15 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
                 title={s.label}
                 activeOptions={{ exact: s.to === "/" }}
                 activeProps={{ className: "!bg-primary !text-primary-foreground" }}
-                className={`flex items-center gap-3 rounded-[12px] text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ${open ? "px-3 py-2.5" : "size-10 justify-center"}`}
+                className={`flex items-center gap-3 rounded-[12px] text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ${open ? "px-2.5 py-2" : "size-9 shrink-0 justify-center"}`}
               >
-                <Icon className="size-[18px] shrink-0" strokeWidth={1.5} />
+                <Icon className="size-4 shrink-0" strokeWidth={1.5} />
                 {open ? s.label : null}
               </Link>
             );
           })}
         </nav>
-        <div className="mt-4">
+        <div className="mt-3 shrink-0 border-t border-border pt-3">
           <Account user={user} compact={open} />
         </div>
       </aside>
