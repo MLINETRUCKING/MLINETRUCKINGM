@@ -8,7 +8,7 @@ import { initSentry } from "@/lib/sentry";
 import appCss from "../styles.css?url";
 
 const THEME_SCRIPT =
-  "try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}";
+  "try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');if(localStorage.getItem('nav:open')==='false')document.documentElement.setAttribute('data-nav-collapsed','')}catch(e){}";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({

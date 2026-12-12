@@ -55,17 +55,18 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
     try {
       localStorage.setItem("nav:open", String(open));
     } catch {}
+    document.documentElement.toggleAttribute("data-nav-collapsed", !open);
   }, [open, loaded]);
   const toggle = () => setOpen((o) => !o);
   return (
     <div className="min-h-screen bg-background lg:flex lg:h-screen lg:gap-4 lg:overflow-hidden lg:p-4">
       <aside
-        className={`hidden min-h-0 shrink-0 flex-col rounded-[16px] bg-card p-2.5 lg:flex ${open ? "w-[184px]" : "w-[64px] items-center"}`}
+        className={`rail hidden min-h-0 shrink-0 flex-col rounded-[16px] bg-card p-2.5 lg:flex ${open ? "w-[184px]" : "w-[64px] items-center"}`}
       >
         <div className={`mb-4 flex shrink-0 items-center gap-2 ${open ? "justify-between" : "flex-col"}`}>
           <Link to="/" aria-label="Home" className="flex items-center gap-2">
             <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary text-[16px] font-semibold text-primary-foreground">M</span>
-            {open ? <span className="text-[12px] leading-tight">M-Line</span> : null}
+            {open ? <span className="rail-label text-[12px] leading-tight">M-Line</span> : null}
           </Link>
           <button type="button" onClick={toggle} aria-label={open ? "Collapse menu" : "Expand menu"} title={open ? "Collapse menu" : "Expand menu"} className="grid size-8 place-items-center rounded-[10px] text-muted-foreground hover:bg-secondary hover:text-foreground">
             {open ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
@@ -84,7 +85,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
                 className={`flex items-center gap-3 rounded-[12px] text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ${open ? "px-2.5 py-2" : "size-9 shrink-0 justify-center"}`}
               >
                 <Icon className="size-4 shrink-0" strokeWidth={1.5} />
-                {open ? s.label : null}
+                {open ? <span className="rail-label">{s.label}</span> : null}
               </Link>
             );
           })}

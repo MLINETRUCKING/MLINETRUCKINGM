@@ -267,3 +267,7 @@
 @media print {
   .bg-card { box-shadow: none; }
 }
+
+/* Collapsed sidebar before hydration (set by the inline script) so it never flashes open. */
+html[data-nav-collapsed] .rail { width: 64px; align-items: center; }
+html[data-nav-collapsed] .rail .rail-label { display: none; }
