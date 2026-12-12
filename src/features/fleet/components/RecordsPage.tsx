@@ -120,7 +120,7 @@ export function RecordsPage({
     <>
       <PageTitle
         title={title}
-        note={`${data.rows.length} ${noun}${data.rows.length === 1 ? "" : "s"}`}
+        note={`${filtered ? `${rows.length} of ` : ""}${data.rows.length} ${noun}${data.rows.length === 1 ? "" : "s"}`}
         action={
           writer ? (
             <Button
