@@ -6,7 +6,7 @@ import { AccessError, requireRole } from "@/features/auth/access.middleware";
 import { DOC_CATEGORIES } from "./categories";
 import * as repo from "./server/repo";
 
-const MAX_UPLOAD = 5 * 1024 * 1024;
+const MAX_UPLOAD = 4 * 1024 * 1024;
 const kind = z.enum(["driver", "truck", "trailer"]);
 const target = z.object({ kind, id: z.string().uuid() });
 const READ = requireRole("OWNER", "OFFICE", "ACCOUNTANT");
@@ -37,7 +37,7 @@ export const uploadRecordFileFn = createServerFn({ method: "POST" })
     const note = z.string().max(500).nullable().parse(str("note"));
     const file = d.get("file");
     if (!(file instanceof File) || file.size === 0) throw new Error("Choose a file.");
-    if (file.size > MAX_UPLOAD) throw new Error("Files can be up to 5 MB.");
+    if (file.size > MAX_UPLOAD) throw new Error("Files can be up to 4 MB.");
     return { ...t, category, groupId, title, note, file };
   })
   .handler(async ({ data, context }) => ({

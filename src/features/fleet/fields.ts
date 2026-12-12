@@ -90,7 +90,7 @@ export const BROKER_FIELDS: Field[] = [
   { name: "phone", label: "Phone", kind: "text", column: true, group: "Broker" },
   { name: "email", label: "Email (invoices)", kind: "text", group: "Broker" },
   { name: "billingAddress", label: "Billing address", kind: "textarea", group: "Broker" },
-  { name: "doNotUse", label: "Do not use", kind: "select", options: [["false", "OK to book"], ["true", "Do not use"]], column: true, group: "Broker" },
+  { name: "doNotUse", label: "Booking", kind: "select", options: [["false", "OK to book"], ["true", "Do not use"]], column: true, group: "Broker" },
   { name: "notes", label: "Notes (payment history, issues)", kind: "textarea", group: "Notes" },
 ];
 

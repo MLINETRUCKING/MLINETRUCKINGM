@@ -50,7 +50,7 @@ export const uploadFn = createServerFn({ method: "POST" })
     if (Object.values(target).filter(Boolean).length !== 1) throw new Error("Attach the file to one item.");
     const file = d.get("file");
     if (!(file instanceof File) || file.size === 0) throw new Error("Choose a file.");
-    if (file.size > MAX_UPLOAD) throw new Error("Files can be up to 5 MB.");
+    if (file.size > MAX_UPLOAD) throw new Error("Files can be up to 4 MB.");
     return { target, file };
   })
   .handler(async ({ data, context }) => ({ id: await repo.addDocument(data.target, data.file, context.user.id) }));

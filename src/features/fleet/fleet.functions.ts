@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 import { AccessError, requireRole, requireUser } from "@/features/auth/access.middleware";
 
@@ -25,3 +26,14 @@ export const saveRecordFn = createServerFn({ method: "POST" })
     return { entity: entity as Entity, ...recordInput(entity, !id).parse({ id, data }) };
   })
   .handler(async ({ data }) => ({ id: await repo.save(data.entity, data.id, data.data) }));
+
+export const bulkLoadStatusFn = createServerFn({ method: "POST" })
+  .middleware([requireRole("OWNER", "OFFICE")])
+  .validator((d: unknown) =>
+    z.object({ ids: z.array(z.string().uuid()).min(1).max(2000), status: z.enum(["INVOICED", "PAID"]), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(d),
+  )
+  .handler(async ({ data }) => ({ count: await repo.bulkLoadStatus(data.ids, data.status, data.date) }));
+
+export const nextLoadNumberFn = createServerFn({ method: "GET" })
+  .middleware([requireRole("OWNER", "OFFICE")])
+  .handler(async () => ({ next: await repo.nextLoadNumber() }));

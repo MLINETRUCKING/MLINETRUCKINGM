@@ -13,4 +13,4 @@ export const itemInput = z.object({
 
 export const idInput = z.object({ id: z.string().uuid() });
 
-export const MAX_UPLOAD = 5 * 1024 * 1024;
+export const MAX_UPLOAD = 4 * 1024 * 1024;

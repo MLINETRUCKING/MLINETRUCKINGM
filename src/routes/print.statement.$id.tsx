@@ -16,7 +16,10 @@ export const Route = createFileRoute("/print/statement/$id")({
     if (!user) throw redirect({ to: "/auth" });
   },
   loader: ({ context, params }) => context.queryClient.ensureQueryData(reportQuery(params.id)),
-  head: () => ({ meta: [{ title: "Driver statement" }] }),
+  // The title becomes the PDF file name when saving.
+  head: ({ loaderData }) => ({
+    meta: [{ title: loaderData ? `Settlement ${loaderData.driver.name} ${loaderData.periodStart} to ${loaderData.periodEnd}` : "Driver statement" }],
+  }),
   component: StatementPrint,
 });
 
@@ -81,7 +84,9 @@ function StatementPrint() {
             <Block title="Driver" lines={[r.driver.name, r.driver.address, r.driver.phone, r.driver.email]} />
           </div>
           <p className="mt-6 text-[20px] font-semibold">
-            {r.payDate ? `Paid ${usd(r.summary.netPay)} On ${us(r.payDate)}` : `Net pay ${usd(r.summary.netPay)}`}
+            {r.status === "PAID"
+              ? `Paid ${usd(r.summary.netPay)} On ${us(r.payDate)}`
+              : `Net pay ${usd(r.summary.netPay)}${r.payDate ? `, to be paid ${us(r.payDate)}` : ""}`}
           </p>
           <table className="mt-3 w-full max-w-sm">
             <tbody>

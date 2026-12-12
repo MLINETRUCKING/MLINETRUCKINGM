@@ -15,7 +15,7 @@ import { canWrite, type Role } from "@/features/auth/roles";
 import { RecordDetail } from "@/features/records/components/RecordDetail";
 
 import { COMPUTED, defaults, FIELDS, LOAD_STATUS, type Entity, type Field } from "../fields";
-import { saveRecordFn } from "../fleet.functions";
+import { nextLoadNumberFn, saveRecordFn } from "../fleet.functions";
 import { recordsQuery } from "../fleet.query";
 
 type Row = Record<string, unknown> & { id: string };
@@ -179,7 +179,54 @@ export function RecordsPage({
       <SplitView
         id={entity}
         left={
-          <div className="overflow-x-auto rounded-[16px] bg-card p-2">
+          <>
+          {/* Phone: one card per record. */}
+          <ul className="space-y-2 md:hidden">
+            {rows.length === 0 ? (
+              <li className="rounded-[16px] bg-card px-4 py-10 text-center text-[13px] text-muted-foreground">
+                {filtered ? `No ${noun}s match.` : `No ${noun}s yet.`}
+              </li>
+            ) : (
+              rows.slice(0, 300).map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(r)}
+                    className="w-full rounded-[16px] bg-card p-4 text-left text-[13px] active:bg-accent"
+                  >
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="truncate text-[15px] font-medium">
+                        <Cell f={allCols[0]!} row={r} options={options} />
+                      </span>
+                      {allCols.find((c) => c.name === "status") ? (
+                        <span className="shrink-0 text-[12px] text-muted-foreground">
+                          <Cell f={allCols.find((c) => c.name === "status")!} row={r} options={options} />
+                        </span>
+                      ) : null}
+                    </div>
+                    <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
+                      {allCols
+                        .slice(1)
+                        .filter((c) => c.name !== "status")
+                        .slice(0, 6)
+                        .map((c) => (
+                          <div key={c.name} className="min-w-0">
+                            <dt className="text-[11px] text-muted-foreground">{c.label}</dt>
+                            <dd className="truncate">
+                              <Cell f={c} row={r} options={options} />
+                            </dd>
+                          </div>
+                        ))}
+                    </dl>
+                  </button>
+                </li>
+              ))
+            )}
+            {rows.length > 300 ? (
+              <li className="py-2 text-center text-[12px] text-muted-foreground">Showing 300 of {rows.length}. Search to narrow it down.</li>
+            ) : null}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-[16px] bg-card p-2 md:block">
             <table className="w-full text-[13px]">
               <thead className="sticky top-0 z-10 bg-card">
                 <tr>
@@ -248,6 +295,7 @@ export function RecordsPage({
               </tbody>
             </table>
           </div>
+          </>
         }
         title={
           editing === "new"
@@ -327,6 +375,19 @@ function RecordForm({
     return row ? v : { ...v, ...defaults(entity) };
   });
   const [dirty, setDirty] = useState(false);
+  // New load: suggest the next company load number.
+  useEffect(() => {
+    if (row || entity !== "load" || readOnly) return;
+    let live = true;
+    nextLoadNumberFn()
+      .then(({ next }) => {
+        if (live && next) setValues((v) => (v.loadNumber ? v : { ...v, loadNumber: next }));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [row, entity, readOnly]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // Warn before closing the tab with unsaved changes.
   useEffect(() => {
@@ -478,6 +539,7 @@ function RecordForm({
       {readOnly ? null : (
         <div className="sticky bottom-0 z-20 -mx-1 flex items-center justify-end gap-2 rounded-[12px] bg-card/95 px-3 py-2 shadow-[0_-1px_0_var(--border)] backdrop-blur">
           <span className="mr-auto text-[12px] text-muted-foreground">
+            {entity === "load" ? <LoadMath values={values} /> : null}
             {dirty ? "Unsaved changes" : "Ctrl+S to save"}
           </span>
           {confirmDiscard ? (
@@ -503,5 +565,19 @@ function RecordForm({
         </div>
       )}
     </form>
+  );
+}
+
+/** Live total and rate per mile while editing a load. */
+function LoadMath({ values }: { values: Record<string, string> }) {
+  const total = (Number(values.rate) || 0) + (Number(values.detention) || 0) + (Number(values.extras) || 0);
+  const miles = (Number(values.loadedMiles) || 0) + (Number(values.deadheadMiles) || 0);
+  if (!total) return null;
+  const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+  return (
+    <span className="mr-3 font-medium text-foreground">
+      {usd(total)}
+      {miles ? ` · ${usd(total / miles)}/mi` : ""}
+    </span>
   );
 }

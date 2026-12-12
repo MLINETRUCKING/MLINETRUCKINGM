@@ -1,6 +1,10 @@
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { toast } from "sonner";
 import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { bulkLoadStatusFn } from "@/features/fleet/fleet.functions";
 
 import { PageTitle } from "@/components/layout/AppShell";
 import { RecordsPage } from "@/features/fleet/components/RecordsPage";
@@ -113,8 +117,10 @@ function Overview({ year }: { year: number }) {
         <p className="mb-4 text-[15px]">Gross by month</p>
         <div className="flex h-40 items-end gap-2">
           {data.months.map((m) => (
-            <div key={m.month} className="flex flex-1 flex-col items-center gap-1">
-              <div className="w-full rounded-t-[6px] bg-gradient-to-t from-primary/30 to-primary" style={{ height: `${(m.revenue / max) * 100}%` }} title={usd(m.revenue)} />
+            <div key={m.month} className="flex h-full flex-1 flex-col items-center gap-1">
+              <div className="flex w-full flex-1 items-end">
+                <div className="w-full rounded-t-[6px] bg-primary" style={{ height: `${(m.revenue / max) * 100}%` }} title={`${MONTHS[m.month - 1]}: ${usd(m.revenue)}`} />
+              </div>
               <span className="text-[10px] text-muted-foreground">{MONTHS[m.month - 1]}</span>
             </div>
           ))}
@@ -236,6 +242,29 @@ function Overview({ year }: { year: number }) {
 
 function Receivables() {
   const { data } = useSuspenseQuery(receivablesQuery());
+  const qc = useQueryClient();
+  const [broker, setBroker] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const open = broker ? data.rows.filter((r) => r.broker === broker) : data.rows;
+  const toggle = (id: string) =>
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const mark = useMutation({
+    mutationFn: (status: "INVOICED" | "PAID") => bulkLoadStatusFn({ data: { ids: [...picked], status, date } }),
+    onSuccess: async (r, status) => {
+      toast.success(`${r.count} load${r.count === 1 ? "" : "s"} marked ${status === "PAID" ? "paid" : "invoiced"}`);
+      setPicked(new Set());
+      await qc.invalidateQueries({ queryKey: ["money"] });
+      await qc.invalidateQueries({ queryKey: ["records"] });
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not update"),
+  });
+  const pickedTotal = data.rows.filter((r) => picked.has(r.id)).reduce((a, r) => a + r.amount, 0);
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -265,7 +294,11 @@ function Receivables() {
           </thead>
           <tbody>
             {data.brokers.map((b) => (
-              <tr key={b.broker} className="border-t border-border/70">
+              <tr
+                key={b.broker}
+                onClick={() => setBroker(broker === b.broker ? null : b.broker)}
+                className={`cursor-pointer border-t border-border/70 hover:bg-accent/60 ${broker === b.broker ? "bg-secondary" : ""}`}
+              >
                 <Td>{b.broker}</Td>
                 <Td>{b.count}</Td>
                 <Td>{usd2(b.amount)}</Td>
@@ -277,11 +310,45 @@ function Receivables() {
           </tbody>
         </table>
       </div>
-      <p className="pt-4 text-[15px]">Open loads, oldest first</p>
+      <div className="flex flex-wrap items-center gap-2 pt-4">
+        <p className="text-[15px]">{broker ? `Open loads for ${broker}` : "Open loads, oldest first"}</p>
+        {broker ? (
+          <button type="button" onClick={() => setBroker(null)} className="rounded-full bg-card px-3 py-1 text-[12px] text-muted-foreground hover:bg-accent">
+            Show all brokers
+          </button>
+        ) : (
+          <span className="text-[12px] text-muted-foreground">Click a broker above to see only theirs.</span>
+        )}
+      </div>
+      {picked.size ? (
+        <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-[12px] bg-card p-2 text-[13px] shadow-lg ring-1 ring-border">
+          <span className="px-2">
+            {picked.size} selected · {usd2(pickedTotal)}
+          </span>
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className="rounded-[10px] border-0 bg-secondary px-2 py-1 outline-none focus:ring-2 focus:ring-ring" />
+          <Button size="sm" variant="ghost" disabled={mark.isPending} onClick={() => mark.mutate("INVOICED")}>
+            Mark invoiced
+          </Button>
+          <Button size="sm" disabled={mark.isPending} onClick={() => mark.mutate("PAID")} className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80">
+            Mark paid
+          </Button>
+          <button type="button" onClick={() => setPicked(new Set())} className="ml-auto px-2 text-muted-foreground hover:text-foreground">
+            Clear
+          </button>
+        </div>
+      ) : null}
       <div className="overflow-x-auto rounded-[16px] bg-card p-2">
         <table className="w-full text-[13px]">
           <thead>
             <tr>
+              <th className="w-10 px-4 py-3 text-left">
+                <input
+                  type="checkbox"
+                  aria-label="Select all shown"
+                  checked={open.length > 0 && open.every((r) => picked.has(r.id))}
+                  onChange={(e) => setPicked(e.target.checked ? new Set([...picked, ...open.map((r) => r.id)]) : new Set([...picked].filter((id) => !open.some((r) => r.id === id))))}
+                />
+              </th>
               <Th>Load #</Th>
               <Th>Broker</Th>
               <Th>Status</Th>
@@ -291,15 +358,18 @@ function Receivables() {
             </tr>
           </thead>
           <tbody>
-            {data.rows.length === 0 ? (
+            {open.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                   Everything is paid.
                 </td>
               </tr>
             ) : (
-              data.rows.map((r) => (
-                <tr key={r.id} className="border-t border-border/70">
+              open.map((r) => (
+                <tr key={r.id} onClick={() => toggle(r.id)} className={`cursor-pointer border-t border-border/70 hover:bg-accent/60 ${picked.has(r.id) ? "bg-secondary" : ""}`}>
+                  <td className="px-4 py-2.5">
+                    <input type="checkbox" aria-label={`Select load ${r.loadNumber}`} checked={picked.has(r.id)} onChange={() => toggle(r.id)} onClick={(e) => e.stopPropagation()} />
+                  </td>
                   <Td>{r.loadNumber}</Td>
                   <Td>{r.broker}</Td>
                   <Td>{r.status.toLowerCase()}</Td>

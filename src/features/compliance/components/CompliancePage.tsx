@@ -397,7 +397,7 @@ function ItemForm({
             <span className="truncate">
               {file
                 ? file.name
-                : "Attach a document (PDF or photo, up to 5 MB)"}
+                : "Attach a document (PDF or photo, up to 4 MB)"}
             </span>
             <input
               type="file"

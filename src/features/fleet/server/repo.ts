@@ -73,11 +73,22 @@ const ORDER: Record<Entity, object> = {
 export async function list(entity: Entity, user: { id: string; role: Role }) {
   const where = entity === "load" && user.role === "DRIVER" ? { driver: { userId: user.id } } : {};
   const rows = await delegate(entity).findMany({ where, orderBy: ORDER[entity], ...(entity === "load" ? { take: 2000 } : {}) });
+  // Unit numbers sort like numbers (21 before 209).
+  if (entity === "truck" || entity === "trailer") rows.sort((a, b) => String(a.unit).localeCompare(String(b.unit), undefined, { numeric: true }));
   return rows.map((r) => toJson(entity, r));
 }
 
 export async function save(entity: Entity, id: string | undefined, data: Row) {
   const d = toDb(entity, data);
+  // Marking a load invoiced or paid records today's date if none was entered.
+  if (entity === "load") {
+    const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+    if ((d.status === "INVOICED" || d.status === "PAID") && !d.invoicedOn) {
+      const prev = id ? await db().load.findUnique({ where: { id }, select: { invoicedOn: true } }) : null;
+      d.invoicedOn = prev?.invoicedOn ?? today;
+    }
+    if (d.status === "PAID" && !d.paidOn) d.paidOn = today;
+  }
   const row = id ? await delegate(entity).update({ where: { id }, data: d }) : await delegate(entity).create({ data: d });
   return row.id as string;
 }
@@ -115,4 +126,21 @@ function addMpg(rows: Record<string, Json>[]) {
       if (miles > 0 && g > 0) list[i]!.mpg = (miles / g).toFixed(2);
     }
   }
+}
+
+/** Set the status of several loads at once, filling invoiced/paid dates where missing. */
+export async function bulkLoadStatus(ids: string[], status: "INVOICED" | "PAID", date: string) {
+  const d = new Date(`${date}T00:00:00Z`);
+  await db().$transaction([
+    db().load.updateMany({ where: { id: { in: ids }, invoicedOn: null }, data: { invoicedOn: d } }),
+    ...(status === "PAID" ? [db().load.updateMany({ where: { id: { in: ids }, paidOn: null }, data: { paidOn: d } })] : []),
+    db().load.updateMany({ where: { id: { in: ids } }, data: { status } }),
+  ]);
+  return ids.length;
+}
+
+/** Next company load number: highest numeric one + 1. */
+export async function nextLoadNumber() {
+  const rows = await db().$queryRaw<{ n: bigint | null }[]>`select max(("loadNumber")::bigint) as n from app.load where "loadNumber" ~ '^[0-9]{1,15}$'`;
+  return rows[0]?.n != null ? String(Number(rows[0].n) + 1) : "";
 }
