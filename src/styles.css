@@ -243,7 +243,7 @@
 
 /* soft lime glow used on the hero card and highlights */
 @utility glow {
-  background-image: linear-gradient(135deg, color-mix(in oklab, var(--primary) 70%, transparent) 0%, transparent 55%);
+  background-image: none;
 }
 
 /* small square icon button found in card corners */

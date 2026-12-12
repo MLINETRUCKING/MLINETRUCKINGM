@@ -8,6 +8,8 @@ import {
   Menu,
   Moon,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   PieChart,
   Receipt,
   Settings,
@@ -40,13 +42,35 @@ const ICONS: Record<string, LucideIcon> = {
 /** Shell: one navigation, the icon rail on the left (desktop) or a menu drawer (phones). */
 export function AppShell({ user, children }: { user: SessionUser; children: ReactNode }) {
   const nav = SECTIONS.filter((s) => canSee(user.role, s));
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    try {
+      setOpen(localStorage.getItem("nav:open") !== "false");
+    } catch {}
+  }, []);
+  const toggle = () => {
+    setOpen((o) => {
+      try {
+        localStorage.setItem("nav:open", String(!o));
+      } catch {}
+      return !o;
+    });
+  };
   return (
-    <div className="min-h-screen bg-background lg:h-screen lg:overflow-hidden">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[84px] flex-col items-center overflow-y-auto py-6 lg:flex">
-        <Link to="/" aria-label="Home" className="mb-8 grid size-10 place-items-center rounded-[12px] bg-primary text-[18px] font-semibold text-primary-foreground">
-          M
-        </Link>
-        <nav className="flex flex-1 flex-col items-center gap-3">
+    <div className="min-h-screen bg-background lg:flex lg:h-screen lg:gap-4 lg:overflow-hidden lg:p-4">
+      <aside
+        className={`hidden shrink-0 flex-col overflow-y-auto rounded-[16px] bg-card p-3 transition-[width] duration-200 lg:flex ${open ? "w-[220px]" : "w-[72px] items-center"}`}
+      >
+        <div className={`mb-6 flex items-center gap-2 ${open ? "justify-between" : "flex-col"}`}>
+          <Link to="/" aria-label="Home" className="flex items-center gap-2">
+            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-primary text-[18px] font-semibold text-primary-foreground">M</span>
+            {open ? <span className="text-[13px] leading-tight">M-Line Link<br />Operation</span> : null}
+          </Link>
+          <button type="button" onClick={toggle} aria-label={open ? "Collapse menu" : "Expand menu"} title={open ? "Collapse menu" : "Expand menu"} className="grid size-8 place-items-center rounded-[10px] text-muted-foreground hover:bg-secondary hover:text-foreground">
+            {open ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
+          </button>
+        </div>
+        <nav className="flex flex-1 flex-col gap-1">
           {nav.map((s) => {
             const Icon = ICONS[s.to];
             return (
@@ -55,21 +79,21 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
                 to={s.to}
                 title={s.label}
                 activeOptions={{ exact: s.to === "/" }}
-                activeProps={{ className: "is-active" }}
-                className="group flex w-[68px] flex-col items-center gap-1 text-[10px] text-muted-foreground transition-colors hover:text-foreground [&.is-active]:text-foreground"
+                activeProps={{ className: "!bg-primary !text-primary-foreground" }}
+                className={`flex items-center gap-3 rounded-[12px] text-[13px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ${open ? "px-3 py-2.5" : "size-10 justify-center"}`}
               >
-                <span className="grid size-10 place-items-center rounded-[12px] bg-card group-[.is-active]:!bg-primary group-[.is-active]:text-primary-foreground">
-                  <Icon className="size-[18px]" strokeWidth={1.5} />
-                </span>
-                {s.label}
+                <Icon className="size-[18px] shrink-0" strokeWidth={1.5} />
+                {open ? s.label : null}
               </Link>
             );
           })}
         </nav>
-        <Account user={user} />
+        <div className="mt-4">
+          <Account user={user} compact={open} />
+        </div>
       </aside>
 
-      <div className="lg:h-screen lg:pl-[84px]">
+      <div className="lg:h-full lg:min-w-0 lg:flex-1">
         <header className="flex items-center gap-3 px-4 pt-5 lg:hidden">
           <Link to="/" className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary font-semibold text-primary-foreground lg:hidden">
             M
@@ -79,7 +103,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
             <Account user={user} compact />
           </div>
         </header>
-        <main className="px-4 py-8 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto lg:px-6 lg:py-6">{children}</main>
+        <main className="px-4 py-8 lg:flex lg:h-full lg:flex-col lg:overflow-y-auto lg:px-1 lg:py-1">{children}</main>
       </div>
     </div>
   );
