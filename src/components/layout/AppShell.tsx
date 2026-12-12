@@ -43,19 +43,20 @@ const ICONS: Record<string, LucideIcon> = {
 export function AppShell({ user, children }: { user: SessionUser; children: ReactNode }) {
   const nav = SECTIONS.filter((s) => canSee(user.role, s));
   const [open, setOpen] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     try {
       setOpen(localStorage.getItem("nav:open") !== "false");
     } catch {}
+    setLoaded(true);
   }, []);
-  const toggle = () => {
-    setOpen((o) => {
-      try {
-        localStorage.setItem("nav:open", String(!o));
-      } catch {}
-      return !o;
-    });
-  };
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem("nav:open", String(open));
+    } catch {}
+  }, [open, loaded]);
+  const toggle = () => setOpen((o) => !o);
   return (
     <div className="min-h-screen bg-background lg:flex lg:h-screen lg:gap-4 lg:overflow-hidden lg:p-4">
       <aside
