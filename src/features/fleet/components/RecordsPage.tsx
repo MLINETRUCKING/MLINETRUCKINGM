@@ -478,7 +478,7 @@ function RecordForm({
         {groups.map((g) => (
           <fieldset key={g}>
             <legend className="label mb-2">{g}</legend>
-            <div className={stacked ? "grid max-w-xl gap-3" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]"}>
+            <div className={stacked ? "grid gap-3" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]"}>
               {fields
                 .filter(
                   (f) =>
