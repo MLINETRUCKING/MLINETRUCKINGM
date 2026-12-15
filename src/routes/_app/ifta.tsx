@@ -58,23 +58,38 @@ const usd = (v: string | number) => Number(v).toLocaleString("en-US", { style: "
 function parseMiles(text: string) {
   const out = new Map<string, number>();
   const bad: string[] = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) continue;
-    if (/total/i.test(line)) continue;
-    const found = findState(line);
-    const st = found?.code;
-    // Drop thousands separators (4,210 → 4210) and the state itself, then read the numbers.
-    const rest = found
-      ? line.toUpperCase().replace(/"/g, "").replace(new RegExp(`\\b${found.token}\\b`), " ").replace(/(\d),(?=\d{3}\b)/g, "$1")
-      : "";
-    const num = rest.match(/\d+(\.\d+)?/g) ?? [];
-    if (!st || !num.length) {
-      if (!/state|jurisdiction|total/i.test(line)) bad.push(line);
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  // CSV or tab file: split cells first, so "OH,22,421" never reads as 22,421.
+  const delim = lines.some((l) => l.includes("\t")) ? "\t" : lines.some((l) => l.split(",").length > 1 && l.split(",").some((c) => CODES.has(c.replace(/"/g, "").trim().toUpperCase()) || /state|jurisdiction/i.test(c))) ? "," : null;
+  const cells = (l: string) => (delim ? l.match(delim === "," ? /("[^"]*"|[^,]*)(,|$)/g : /[^\t]*/g)!.map((c) => c.replace(/,$/, "").replace(/"/g, "").trim()).filter((c, i, a) => c !== "" || i < a.length - 1) : null);
+  const header = delim ? lines.find((l) => /mile/i.test(l) && /state|jurisdiction/i.test(l)) : undefined;
+  const head = header ? cells(header)! : null;
+  const milesCol = head ? head.findIndex((h) => /mile/i.test(h) && !/toll|non|exempt/i.test(h)) : -1;
+  const stateCol = head ? head.findIndex((h) => /state|jurisdiction/i.test(h)) : -1;
+  const num = (c: string) => (/^\d{1,3}(,\d{3})+(\.\d+)?$|^\d+(\.\d+)?$/.test(c) ? Number(c.replace(/,/g, "")) : null);
+  for (const line of lines) {
+    if (line === header || /total/i.test(line)) continue;
+    if (head && milesCol >= 0 && stateCol >= 0) {
+      const c = cells(line)!;
+      const st = findState(c[stateCol] ?? "")?.code;
+      const m = num(c[milesCol] ?? "");
+      if (st && m != null) out.set(st, (out.get(st) ?? 0) + Math.round(m));
+      else bad.push(line);
       continue;
     }
-    // Truck numbers or toll columns can share the line: miles is the biggest number on it.
-    out.set(st, (out.get(st) ?? 0) + Math.round(Math.max(...num.map(Number))));
+    const found = findState(line);
+    if (!found) {
+      if (!/state|jurisdiction/i.test(line)) bad.push(line);
+      continue;
+    }
+    // No header: the line must hold exactly one number (the miles), e.g. "OH 4,210".
+    const parts = delim ? cells(line)!.filter((c) => !new RegExp(`^${found.token}$`, "i").test(c)) : [line.toUpperCase().replace(new RegExp(`\\b${found.token}\\b`), " ").trim()];
+    const nums = parts.flatMap((p) => (num(p) != null ? [num(p)!] : (p.match(/\d{1,3}(,\d{3})+(\.\d+)?|\d+(\.\d+)?/g) ?? []).map((x) => Number(x.replace(/,/g, "")))));
+    if (nums.length !== 1) {
+      bad.push(line);
+      continue;
+    }
+    out.set(found.code, (out.get(found.code) ?? 0) + Math.round(nums[0]!));
   }
   return { rows: [...out].map(([state, miles]) => ({ state, miles })), bad };
 }
@@ -255,7 +270,7 @@ function Quarter({ q }: { q: string }) {
         {paste.trim() ? (
           <p className="mt-2 text-[12px] text-muted-foreground">
             Read {parsed.rows.length} states, {parsed.rows.reduce((a, r) => a + r.miles, 0).toLocaleString("en-US")} miles
-            {parsed.bad.length ? `. Skipped ${parsed.bad.length} line(s): ${parsed.bad.slice(0, 3).join(" | ")}` : ""}
+            {parsed.bad.length ? `. Skipped ${parsed.bad.length} unclear line(s), add a header row with State and Miles: ${parsed.bad.slice(0, 3).join(" | ")}` : ""}
           </p>
         ) : null}
         <div className="mt-3 flex justify-end">
