@@ -141,6 +141,20 @@ function addMpg(rows: Record<string, Json>[]) {
 }
 
 /** Set the status of several loads at once, filling invoiced/paid dates where missing. */
+/** Change one load's status from the list; invoiced/paid fill today's date when empty. */
+export async function setLoadStatus(id: string, status: "BOOKED" | "IN_TRANSIT" | "DELIVERED" | "INVOICED" | "PAID" | "CANCELLED") {
+  const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+  const cur = await db().load.findUniqueOrThrow({ where: { id }, select: { invoicedOn: true, paidOn: true } });
+  await db().load.update({
+    where: { id },
+    data: {
+      status,
+      ...((status === "INVOICED" || status === "PAID") && !cur.invoicedOn ? { invoicedOn: today } : {}),
+      ...(status === "PAID" && !cur.paidOn ? { paidOn: today } : {}),
+    },
+  });
+}
+
 export async function bulkLoadStatus(ids: string[], status: "INVOICED" | "PAID", date: string) {
   const d = new Date(`${date}T00:00:00Z`);
   await db().$transaction([

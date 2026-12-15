@@ -15,7 +15,7 @@ import { canWrite, type Role } from "@/features/auth/roles";
 import { RecordDetail } from "@/features/records/components/RecordDetail";
 
 import { COMPUTED, defaults, FIELDS, LOAD_STATUS, type Entity, type Field } from "../fields";
-import { checkBrokerFn, nextLoadNumberFn, saveRecordFn } from "../fleet.functions";
+import { checkBrokerFn, nextLoadNumberFn, saveRecordFn, setLoadStatusFn } from "../fleet.functions";
 import { recordsQuery } from "../fleet.query";
 
 type Row = Record<string, unknown> & { id: string };
@@ -319,11 +319,15 @@ export function RecordsPage({
                     >
                       {cols.map((c, i) => (
                         <td key={c.name} className="whitespace-nowrap px-4 py-3">
-                          <Cell
-                            f={c}
-                            row={r}
-                            options={options}
-                          />
+                          {entity === "load" && c.name === "status" && writer ? (
+                            <StatusPicker row={r} />
+                          ) : (
+                            <Cell
+                              f={c}
+                              row={r}
+                              options={options}
+                            />
+                          )}
                           {i === 0 && detail ? (
                             <span onClick={(e) => e.stopPropagation()}>
                               {detail(r.id)}
@@ -392,6 +396,40 @@ export function RecordsPage({
       </>
       )}
     </>
+  );
+}
+
+/** Status straight from the list, without opening the load. */
+function StatusPicker({ row }: { row: Row }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  return (
+    <select
+      aria-label="Status"
+      value={String(row.status ?? "")}
+      disabled={busy}
+      onClick={(e) => e.stopPropagation()}
+      onChange={async (e) => {
+        const status = e.target.value as "BOOKED";
+        setBusy(true);
+        try {
+          await setLoadStatusFn({ data: { id: String(row.id), status } });
+          await qc.invalidateQueries({ queryKey: ["records"] });
+          await qc.invalidateQueries({ queryKey: ["billing"] });
+          await qc.invalidateQueries({ queryKey: ["money"] });
+          toast.success(`Load ${String(row.loadNumber)}: ${LOAD_STATUS.find(([v]) => v === status)?.[1] ?? status}`);
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Could not change status");
+        } finally {
+          setBusy(false);
+        }
+      }}
+      className="cursor-pointer rounded-full border-0 bg-secondary px-2 py-1 text-[12px] outline-none hover:bg-accent focus:ring-2 focus:ring-ring"
+    >
+      {LOAD_STATUS.map(([v, l]) => (
+        <option key={v} value={v}>{l}</option>
+      ))}
+    </select>
   );
 }
 

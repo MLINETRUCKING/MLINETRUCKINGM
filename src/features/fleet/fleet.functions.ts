@@ -34,6 +34,13 @@ export const bulkLoadStatusFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => ({ count: await repo.bulkLoadStatus(data.ids, data.status, data.date) }));
 
+export const setLoadStatusFn = createServerFn({ method: "POST" })
+  .middleware([requireRole("OWNER", "OFFICE")])
+  .validator((d: unknown) =>
+    z.object({ id: z.string().uuid(), status: z.enum(["BOOKED", "IN_TRANSIT", "DELIVERED", "INVOICED", "PAID", "CANCELLED"]) }).parse(d),
+  )
+  .handler(async ({ data }) => repo.setLoadStatus(data.id, data.status));
+
 export const nextLoadNumberFn = createServerFn({ method: "GET" })
   .middleware([requireRole("OWNER", "OFFICE")])
   .handler(async () => ({ next: await repo.nextLoadNumber() }));
