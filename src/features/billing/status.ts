@@ -1,3 +1,18 @@
+/** Load status after a billing change. A load only stays paid while it has a paid date or amount,
+ *  except imported PAID loads that never had either. */
+export function paymentStatus(
+  cur: string,
+  prevHadPay: boolean,
+  next: { invoicedOn: unknown; fundedOn: unknown; paidOn: unknown; amountPaid: unknown },
+) {
+  if (cur === "CANCELLED") return cur;
+  if (next.paidOn || (next.amountPaid !== null && next.amountPaid !== undefined)) return "PAID";
+  if (cur === "PAID" && !prevHadPay) return "PAID";
+  if (cur === "PAID" || cur === "INVOICED" || cur === "DELIVERED")
+    return next.invoicedOn || next.fundedOn ? "INVOICED" : "DELIVERED";
+  return cur;
+}
+
 /** Billing state of one load, from its dates and what was paid. Shared by server and page. */
 export const BILLING_STATES = [
   ["NOT_INVOICED", "Not invoiced"],

@@ -40,6 +40,7 @@ function Billing() {
   const [state, setState] = useState<BillingState | "">("");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [limit, setLimit] = useState(400);
   const t = today();
 
   const rows = useMemo(() => data.map((r) => ({ ...r, state: billingState(r, t) })), [data, t]);
@@ -88,6 +89,12 @@ function Billing() {
           className="w-full rounded-[10px] border-0 bg-card py-2 pl-9 pr-3 text-[14px] outline-none focus:ring-2 focus:ring-ring"
         />
       </label>
+      {shown.length > limit ? (
+        <div className="mb-2 text-[12px] text-muted-foreground">
+          Showing {limit} of {shown.length}.{" "}
+          <button type="button" onClick={() => setLimit(limit + 400)} className="underline hover:text-foreground">Show more</button>
+        </div>
+      ) : null}
       <div className="overflow-x-auto rounded-[16px] bg-card">
         <table className="w-full min-w-[900px] text-[13px]">
           <thead className="text-left text-[12px] text-muted-foreground">
@@ -101,7 +108,7 @@ function Billing() {
             {shown.length === 0 ? (
               <tr><td colSpan={11} className="px-3 py-10 text-center text-muted-foreground">No loads here.</td></tr>
             ) : (
-              shown.slice(0, 400).map((r) => {
+              shown.slice(0, limit).map((r) => {
                 const bal = r.amountPaid !== null ? r.total - r.amountPaid : r.state === "PAID" || r.state === "PAID_NO_AMOUNT" ? 0 : r.total;
                 return [
                   <tr

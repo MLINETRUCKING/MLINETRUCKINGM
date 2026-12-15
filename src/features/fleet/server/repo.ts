@@ -87,6 +87,8 @@ export async function save(entity: Entity, id: string | undefined, data: Row) {
       const prev = id ? await db().load.findUnique({ where: { id }, select: { invoicedOn: true } }) : null;
       d.invoicedOn = prev?.invoicedOn ?? today;
     }
+    // An amount paid means the load is paid (Billing shows short or over).
+    if (d.amountPaid !== null && d.amountPaid !== undefined && d.status !== "CANCELLED") d.status = "PAID";
     if (d.status === "PAID" && !d.paidOn) d.paidOn = today;
   }
   let row: Row;
