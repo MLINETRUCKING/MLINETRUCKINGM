@@ -88,6 +88,8 @@ export function RecordsPage({
 }) {
   const { data } = useSuspenseQuery(recordsQuery(entity));
   const [editing, setEditing] = useState<Row | "new" | null>(null);
+  const [formDirty, setFormDirty] = useState(false);
+  const [backConfirm, setBackConfirm] = useState(false);
   const hasDetail = entity === "driver" || entity === "truck" || entity === "trailer";
   // With the detail panel open, the left side is just a slim list.
   const slim = hasDetail && editing !== null;
@@ -138,7 +140,23 @@ export function RecordsPage({
         <div className="mx-auto w-full max-w-4xl shrink-0">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-[17px]">{editing === "new" ? `New ${noun}` : `Load ${String(editing.loadNumber ?? "")}`}</h2>
-            <span className="text-[12px] text-muted-foreground">Cancel at the bottom goes back to the list</span>
+            {backConfirm ? (
+              <span className="flex items-center gap-2 text-[12px]">
+                Unsaved changes.
+                <button type="button" onClick={() => { setBackConfirm(false); setFormDirty(false); setEditing(null); }} className="rounded-[8px] bg-destructive px-2 py-1 text-white">
+                  Discard and go back
+                </button>
+                <button type="button" onClick={() => setBackConfirm(false)} className="text-muted-foreground hover:text-foreground">Keep editing</button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => (formDirty ? setBackConfirm(true) : setEditing(null))}
+                className="text-[13px] text-muted-foreground hover:text-foreground"
+              >
+                ← Back to {noun}s
+              </button>
+            )}
           </div>
           <RecordForm
             key={editing === "new" ? "new" : editing.id}
@@ -148,7 +166,8 @@ export function RecordsPage({
             options={options}
             rows={data.rows as Row[]}
             readOnly={!writer}
-            onDone={() => setEditing(null)}
+            onDirty={setFormDirty}
+            onDone={() => { setFormDirty(false); setBackConfirm(false); setEditing(null); }}
           />
         </div>
       ) : (
@@ -376,9 +395,11 @@ function RecordForm({
   rows,
   onDone,
   readOnly,
+  onDirty,
   stacked,
 }: {
   stacked?: boolean;
+  onDirty?: (dirty: boolean) => void;
   entity: Entity;
   row: Row | null;
   options: Options;
@@ -414,6 +435,7 @@ function RecordForm({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // Warn before closing the tab with unsaved changes.
   useEffect(() => {
+    onDirty?.(dirty);
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
