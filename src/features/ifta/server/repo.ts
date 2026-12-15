@@ -16,12 +16,16 @@ export async function quarter(q: string) {
     db().iftaRate.findMany({ where: { quarter: q } }),
     db().truck.findMany({ select: { id: true, unit: true }, orderBy: { unit: "asc" } }),
   ]);
-  const states = new Set<string>([...miles.map((m) => m.state), ...fuel.flatMap((f) => (f.state ? [f.state] : [])), ...rates.map((r) => r.state)]);
-  const totalMiles = miles.reduce((a, m) => a + m.miles, 0);
+  // Per-truck entries win over a fleet total, so miles are never counted twice.
+  const hasTruck = miles.some((m) => m.truckId);
+  const fleetIgnored = hasTruck && miles.some((m) => !m.truckId);
+  const used = hasTruck ? miles.filter((m) => m.truckId) : miles;
+  const totalMiles = used.reduce((a, m) => a + m.miles, 0);
+  const states = new Set<string>([...used.map((m) => m.state), ...fuel.flatMap((f) => (f.state ? [f.state] : [])), ...rates.map((r) => r.state)]);
   const totalGallons = fuel.reduce((a, f) => a + Number(f._sum.gallons ?? 0), 0);
   const mpg = totalMiles && totalGallons ? totalMiles / totalGallons : null;
   const rows = [...states].sort().map((st) => {
-    const m = miles.filter((x) => x.state === st).reduce((a, x) => a + x.miles, 0);
+    const m = used.filter((x) => x.state === st).reduce((a, x) => a + x.miles, 0);
     const f = fuel.find((x) => x.state === st);
     const paid = Number(f?._sum.gallons ?? 0);
     const taxable = mpg ? m / mpg : 0;
@@ -50,6 +54,7 @@ export async function quarter(q: string) {
     totalDue: rows.reduce((a, r) => a + Number(r.due ?? 0), 0).toFixed(2),
     missingRates: rows.filter((r) => r.rate === "" && (r.miles || Number(r.paidGallons))).map((r) => r.state),
     fuelWithoutState: noState ? { count: noState._count, gallons: Number(noState._sum.gallons ?? 0).toFixed(2) } : null,
+    fleetIgnored,
     entries: miles.map((m) => ({ id: m.id, truck: m.truck?.unit ?? null, state: m.state, miles: m.miles })),
     trucks,
   };

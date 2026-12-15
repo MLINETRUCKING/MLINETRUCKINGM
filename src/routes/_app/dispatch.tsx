@@ -5,7 +5,11 @@ import { z } from "zod";
 import { PageTitle } from "@/components/layout/AppShell";
 import { boardFn } from "@/features/dispatch/dispatch.functions";
 
-/** Monday of the week containing d (UTC dates). */
+/** Today in the office's time zone (Eastern), as a UTC date. */
+function officeToday() {
+  return new Date(`${new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" })}T00:00:00Z`);
+}
+/** Monday of the week containing d. */
 function monday(d: Date) {
   const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7));
@@ -18,7 +22,7 @@ const boardQuery = (weekStart: string) =>
 
 export const Route = createFileRoute("/_app/dispatch")({
   validateSearch: z.object({ week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
-  loaderDeps: ({ search }) => ({ week: search.week ? monday(new Date(`${search.week}T00:00:00Z`)) : monday(new Date()) }),
+  loaderDeps: ({ search }) => ({ week: search.week ? monday(new Date(`${search.week}T00:00:00Z`)) : monday(officeToday()) }),
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(boardQuery(deps.week)),
   component: Dispatch,
 });
@@ -36,7 +40,7 @@ const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", curren
 function Dispatch() {
   const { week } = Route.useLoaderDeps();
   const { data } = useSuspenseQuery(boardQuery(week));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = officeToday().toISOString().slice(0, 10);
   const open = data.rows.reduce((a, r) => a + (7 - r.loadedDays), 0);
   return (
     <>

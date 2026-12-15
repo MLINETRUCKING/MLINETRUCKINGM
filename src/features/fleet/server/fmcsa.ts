@@ -38,6 +38,8 @@ export async function checkMc(mc: string): Promise<FmcsaResult> {
     if (allowed === "N") warnings.push("Not allowed to operate.");
     if (broker && broker !== "A") warnings.push(`Broker authority is ${AUTH[broker] ?? broker}.`);
     if (oos) warnings.push(`Out of service since ${oos}.`);
+    if (broker !== "A") warnings.push(broker ? "" : "FMCSA did not confirm broker authority. Check SAFER before booking.");
+    if (allowed !== "Y") warnings.push(allowed ? "" : "FMCSA did not confirm they are allowed to operate. Check SAFER.");
     return {
       ok: true,
       saferUrl,
@@ -47,7 +49,7 @@ export async function checkMc(mc: string): Promise<FmcsaResult> {
       allowedToOperate: allowed == null ? null : allowed === "Y",
       brokerAuthority: broker ? (AUTH[broker] ?? broker) : null,
       outOfServiceDate: oos,
-      warnings,
+      warnings: warnings.filter(Boolean),
     };
   } catch {
     return { ok: false, reason: "Couldn't reach FMCSA. Try again or check SAFER.", saferUrl };

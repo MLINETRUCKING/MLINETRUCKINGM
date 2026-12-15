@@ -9,8 +9,30 @@ import { PageTitle } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { iftaFn, setIftaMilesFn, setIftaRatesFn } from "@/features/ifta/ifta.functions";
 
+/** Current quarter in the office's time zone (Eastern), not UTC. */
 function currentQuarter(d = new Date()) {
-  return `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`;
+  const [y, m] = d.toLocaleDateString("en-CA", { timeZone: "America/New_York" }).split("-").map(Number);
+  return `${y}-Q${Math.floor((m! - 1) / 3) + 1}`;
+}
+
+/** IFTA jurisdictions: US states (no DC) and Canadian provinces. */
+const US = "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY";
+const CA = "AB BC MB NB NL NS ON PE QC SK";
+const CODES = new Set(`${US} ${CA}`.split(" "));
+const NAMES: Record<string, string> = Object.fromEntries(
+  "ALABAMA:AL ALASKA:AK ARIZONA:AZ ARKANSAS:AR CALIFORNIA:CA COLORADO:CO CONNECTICUT:CT DELAWARE:DE FLORIDA:FL GEORGIA:GA HAWAII:HI IDAHO:ID ILLINOIS:IL INDIANA:IN IOWA:IA KANSAS:KS KENTUCKY:KY LOUISIANA:LA MAINE:ME MARYLAND:MD MASSACHUSETTS:MA MICHIGAN:MI MINNESOTA:MN MISSISSIPPI:MS MISSOURI:MO MONTANA:MT NEBRASKA:NE NEVADA:NV NEW_HAMPSHIRE:NH NEW_JERSEY:NJ NEW_MEXICO:NM NEW_YORK:NY NORTH_CAROLINA:NC NORTH_DAKOTA:ND OHIO:OH OKLAHOMA:OK OREGON:OR PENNSYLVANIA:PA RHODE_ISLAND:RI SOUTH_CAROLINA:SC SOUTH_DAKOTA:SD TENNESSEE:TN TEXAS:TX UTAH:UT VERMONT:VT VIRGINIA:VA WASHINGTON:WA WEST_VIRGINIA:WV WISCONSIN:WI WYOMING:WY ONTARIO:ON QUEBEC:QC"
+    .split(" ")
+    .map((p) => p.split(":") as [string, string])
+    .map(([n, c]) => [n.replace(/_/g, " "), c]),
+);
+/** Finds the jurisdiction on a line: a 2-letter code or a full name (longest names first, so West Virginia beats Virginia). */
+function findState(line: string): { code: string; token: string } | null {
+  const up = line.toUpperCase();
+  for (const name of Object.keys(NAMES).sort((a, b) => b.length - a.length)) {
+    if (new RegExp(`\\b${name}\\b`).test(up)) return { code: NAMES[name]!, token: name };
+  }
+  for (const m of up.matchAll(/\b([A-Z]{2})\b/g)) if (CODES.has(m[1]!)) return { code: m[1]!, token: m[1]! };
+  return null;
 }
 function shiftQ(q: string, by: number) {
   const n = Number(q.slice(0, 4)) * 4 + Number(q.slice(6)) - 1 + by;
@@ -26,6 +48,10 @@ export const Route = createFileRoute("/_app/ifta")({
 });
 
 const inputCls = "rounded-[10px] border-0 bg-card px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-ring";
+const friendly = (e: unknown) => {
+  const m = e instanceof Error ? e.message : "";
+  return m.startsWith("[") || m.startsWith("{") ? "Check the numbers: rates and miles must be plain numbers." : m || "Could not save";
+};
 const usd = (v: string | number) => Number(v).toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 /** Reads "OH 1234", "OH,1,234" or an ELD CSV with a state column and a miles column. */
@@ -35,21 +61,31 @@ function parseMiles(text: string) {
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
-    const st = line.match(/\b([A-Za-z]{2})\b/)?.[1]?.toUpperCase();
-    // Drop thousands separators (4,210 → 4210), then take the first number after the state.
-    const rest = line.replace(/"/g, "").replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/\b[A-Za-z]{2}\b/, " ");
+    if (/total/i.test(line)) continue;
+    const found = findState(line);
+    const st = found?.code;
+    // Drop thousands separators (4,210 → 4210) and the state itself, then read the numbers.
+    const rest = found
+      ? line.toUpperCase().replace(/"/g, "").replace(new RegExp(`\\b${found.token}\\b`), " ").replace(/(\d),(?=\d{3}\b)/g, "$1")
+      : "";
     const num = rest.match(/\d+(\.\d+)?/g) ?? [];
     if (!st || !num.length) {
       if (!/state|jurisdiction|total/i.test(line)) bad.push(line);
       continue;
     }
-    out.set(st, (out.get(st) ?? 0) + Math.round(Number(num[0])));
+    // Truck numbers or toll columns can share the line: miles is the biggest number on it.
+    out.set(st, (out.get(st) ?? 0) + Math.round(Math.max(...num.map(Number))));
   }
   return { rows: [...out].map(([state, miles]) => ({ state, miles })), bad };
 }
 
 function Ifta() {
   const { q } = Route.useLoaderDeps();
+  // Remount per quarter so typed rates never carry over to another quarter.
+  return <Quarter key={q} q={q} />;
+}
+
+function Quarter({ q }: { q: string }) {
   const { data } = useSuspenseQuery(iftaQuery(q));
   const qc = useQueryClient();
   const [truckId, setTruckId] = useState("");
@@ -64,7 +100,7 @@ function Ifta() {
       setPaste("");
       await refresh();
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save"),
+    onError: (e) => toast.error(friendly(e)),
   });
   const saveRates = useMutation({
     mutationFn: () =>
@@ -75,7 +111,7 @@ function Ifta() {
       toast.success("Rates saved");
       await refresh();
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save"),
+    onError: (e) => toast.error(friendly(e)),
   });
   const download = () => {
     const head = ["State", "Miles", "Taxable gallons", "Tax-paid gallons", "Net taxable gallons", "Rate", "Tax due"];
@@ -110,13 +146,13 @@ function Ifta() {
         </Link>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid shrink-0 gap-3 sm:grid-cols-4">
         {(
           [
             ["Miles", data.totalMiles.toLocaleString("en-US")],
             ["Gallons bought", Number(data.totalGallons).toLocaleString("en-US")],
             ["Fleet MPG", data.mpg ?? "—"],
-            ["Tax due (net)", usd(data.totalDue)],
+            ["Tax due (net)", data.missingRates.length ? `${usd(data.totalDue)}*` : usd(data.totalDue)],
           ] as const
         ).map(([l, v]) => (
           <div key={l} className="rounded-[16px] bg-card p-5">
@@ -126,8 +162,9 @@ function Ifta() {
         ))}
       </div>
 
-      {data.fuelWithoutState || data.missingRates.length || !data.totalMiles ? (
+      {data.fuelWithoutState || data.missingRates.length || !data.totalMiles || data.fleetIgnored ? (
         <ul className="mt-3 space-y-1 rounded-[12px] bg-destructive/10 p-3 text-[13px]">
+          {data.fleetIgnored ? <li>Miles are entered both per truck and as a fleet total; only the per-truck miles are used.</li> : null}
           {!data.totalMiles ? <li>No miles entered for this quarter yet. Paste them from your ELD below.</li> : null}
           {data.fuelWithoutState ? (
             <li>
@@ -138,11 +175,11 @@ function Ifta() {
               .
             </li>
           ) : null}
-          {data.missingRates.length ? <li>Tax rate missing for: {data.missingRates.join(", ")}.</li> : null}
+          {data.missingRates.length ? <li>* Tax due is incomplete: rate missing for {data.missingRates.join(", ")}.</li> : null}
         </ul>
       ) : null}
 
-      <div className="mt-3 overflow-x-auto rounded-[16px] bg-card p-2">
+      <div className="mt-3 shrink-0 overflow-x-auto rounded-[16px] bg-card p-2">
         <table className="w-full text-[13px]">
           <thead>
             <tr>
@@ -167,7 +204,7 @@ function Ifta() {
                   <td className="px-4 py-2">{r.miles.toLocaleString("en-US")}</td>
                   <td className="px-4 py-2">{r.taxableGallons}</td>
                   <td className="px-4 py-2">{r.paidGallons}</td>
-                  <td className={`px-4 py-2 ${Number(r.netGallons) < 0 ? "text-primary" : ""}`}>{r.netGallons}</td>
+                  <td className="px-4 py-2">{Number(r.netGallons) < 0 ? `${r.netGallons} (credit)` : r.netGallons}</td>
                   <td className="px-4 py-1">
                     <input
                       inputMode="decimal"
@@ -177,7 +214,7 @@ function Ifta() {
                       className={`${inputCls} w-24 bg-secondary`}
                     />
                   </td>
-                  <td className={`px-4 py-2 ${r.due && Number(r.due) < 0 ? "text-primary" : ""}`}>{r.due == null ? "—" : usd(r.due)}</td>
+                  <td className="px-4 py-2">{r.due == null ? "rate needed" : Number(r.due) < 0 ? `${usd(r.due)} (credit)` : usd(r.due)}</td>
                 </tr>
               ))
             )}
@@ -193,7 +230,7 @@ function Ifta() {
         ) : null}
       </div>
 
-      <section className="mt-6 rounded-[16px] bg-card p-5">
+      <section className="mt-6 shrink-0 rounded-[16px] bg-card p-5">
         <p className="text-[15px]">Enter miles by state</p>
         <p className="mt-1 text-[12px] text-muted-foreground">
           Paste your ELD's IFTA (miles by state) report, one state per line, like "OH 4,210". Saving replaces the miles already entered for that truck in {q}.

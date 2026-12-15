@@ -57,7 +57,8 @@ export async function board(weekStart: string) {
           rate: l.rate.toFixed(2),
         }));
       const loadedDays = days.filter((day) => mine.some((l) => l.from <= day && l.to >= day)).length;
-      const revenue = mine.reduce((a, l) => a + Number(l.rate), 0);
+      // Pay counts in the week the load picks up, so a load across two weeks is not counted twice.
+      const revenue = mine.filter((l) => l.from >= days[0]!).reduce((a, l) => a + Number(l.rate), 0);
       return { id: d.id, name: d.name, type: d.type, truck: d.truck?.unit ?? null, loads: mine, loadedDays, revenue };
     }),
   };
