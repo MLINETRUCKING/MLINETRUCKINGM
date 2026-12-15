@@ -37,3 +37,8 @@ export const bulkLoadStatusFn = createServerFn({ method: "POST" })
 export const nextLoadNumberFn = createServerFn({ method: "GET" })
   .middleware([requireRole("OWNER", "OFFICE")])
   .handler(async () => ({ next: await repo.nextLoadNumber() }));
+
+export const checkBrokerFn = createServerFn({ method: "GET" })
+  .middleware([requireRole("OWNER", "OFFICE")])
+  .validator((d: unknown) => z.object({ mc: z.string().max(20) }).parse(d))
+  .handler(async ({ data }) => (await import("./server/fmcsa")).checkMc(data.mc));

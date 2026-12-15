@@ -224,6 +224,7 @@ model Truck {
   expenses            Expense[]
   fuel                FuelPurchase[]
   inspections         Inspection[]
+  iftaMiles           IftaMiles[]
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
@@ -604,5 +605,33 @@ model DriverDeduction {
 
   @@index([driverId])
   @@map("driver_deduction")
+  @@schema("app")
+}
+
+// ————— IFTA —————
+
+/// Miles driven in a state in a quarter (from the ELD's IFTA report). Truck optional: fleet total when empty.
+model IftaMiles {
+  id        String   @id @default(uuid()) @db.Uuid
+  quarter   String
+  truckId   String?  @db.Uuid
+  truck     Truck?   @relation(fields: [truckId], references: [id], onDelete: SetNull)
+  state     String
+  miles     Int
+  createdAt DateTime @default(now())
+
+  @@index([quarter])
+  @@map("ifta_miles")
+  @@schema("app")
+}
+
+/// Fuel tax rate per gallon for a state in a quarter (from the IFTA rate table).
+model IftaRate {
+  quarter String
+  state   String
+  rate    Decimal @db.Decimal(8, 4)
+
+  @@id([quarter, state])
+  @@map("ifta_rate")
   @@schema("app")
 }

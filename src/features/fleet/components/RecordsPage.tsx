@@ -15,7 +15,7 @@ import { canWrite, type Role } from "@/features/auth/roles";
 import { RecordDetail } from "@/features/records/components/RecordDetail";
 
 import { COMPUTED, defaults, FIELDS, LOAD_STATUS, type Entity, type Field } from "../fields";
-import { nextLoadNumberFn, saveRecordFn } from "../fleet.functions";
+import { checkBrokerFn, nextLoadNumberFn, saveRecordFn } from "../fleet.functions";
 import { recordsQuery } from "../fleet.query";
 
 type Row = Record<string, unknown> & { id: string };
@@ -536,6 +536,7 @@ function RecordForm({
           </fieldset>
         ))}
       </fieldset>
+      {entity === "broker" && !readOnly ? <BrokerCheck mc={values.mc ?? ""} /> : null}
       {readOnly ? null : (
         <div className="sticky bottom-0 z-20 -mx-1 flex items-center justify-end gap-2 rounded-[12px] bg-card/95 px-3 py-2 shadow-[0_-1px_0_var(--border)] backdrop-blur">
           <span className="mr-auto text-[12px] text-muted-foreground">
@@ -579,5 +580,51 @@ function LoadMath({ values }: { values: Record<string, string> }) {
       {usd(total)}
       {miles ? ` · ${usd(total / miles)}/mi` : ""}
     </span>
+  );
+}
+
+type Check = Awaited<ReturnType<typeof checkBrokerFn>>;
+
+/** FMCSA authority check for a broker's MC number. */
+function BrokerCheck({ mc }: { mc: string }) {
+  const [res, setRes] = useState<Check | null>(null);
+  const run = useMutation({ mutationFn: () => checkBrokerFn({ data: { mc } }), onSuccess: setRes });
+  return (
+    <section className="rounded-[12px] bg-secondary p-3 text-[13px]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="label">FMCSA check</span>
+        <Button type="button" size="sm" variant="ghost" disabled={!mc || run.isPending} onClick={() => run.mutate()} className="rounded-[10px] bg-card">
+          {run.isPending ? "Checking…" : mc ? `Check MC ${mc}` : "Add an MC # to check"}
+        </Button>
+      </div>
+      {res ? (
+        res.ok ? (
+          <div className="mt-2 space-y-1">
+            <div>
+              {res.legalName ?? "—"}
+              {res.dbaName ? ` (${res.dbaName})` : ""} · USDOT {res.dotNumber ?? "—"}
+            </div>
+            <div className="text-muted-foreground">
+              Allowed to operate: {res.allowedToOperate == null ? "unknown" : res.allowedToOperate ? "yes" : "no"} · Broker authority: {res.brokerAuthority ?? "unknown"}
+            </div>
+            {res.warnings.length ? (
+              <ul className="rounded-[8px] bg-destructive/15 p-2 text-destructive">
+                {res.warnings.map((w) => (
+                  <li key={w}>⚠ {w}</li>
+                ))}
+              </ul>
+            ) : (
+              <div className="text-primary">No red flags from FMCSA. This doesn't show whether they pay on time.</div>
+            )}
+            <a href={res.saferUrl} target="_blank" rel="noreferrer" className="underline">Open in SAFER</a>
+          </div>
+        ) : (
+          <div className="mt-2 text-muted-foreground">
+            {res.reason}{" "}
+            <a href={res.saferUrl} target="_blank" rel="noreferrer" className="underline">Open in SAFER</a>
+          </div>
+        )
+      ) : null}
+    </section>
   );
 }

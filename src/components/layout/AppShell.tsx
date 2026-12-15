@@ -18,6 +18,8 @@ import {
   Truck,
   Users,
   Wallet,
+  CalendarDays,
+  Fuel,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -33,8 +35,10 @@ const ICONS: Record<string, LucideIcon> = {
   "/fleet": Truck,
   "/compliance": ShieldCheck,
   "/loads": Package,
+  "/dispatch": CalendarDays,
   "/settlements": Receipt,
   "/money": Wallet,
+  "/ifta": Fuel,
   "/reports": PieChart,
   "/settings": Settings,
 };

@@ -13,8 +13,10 @@ import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppComplianceRouteImport } from './routes/_app/compliance'
+import { Route as AppDispatchRouteImport } from './routes/_app/dispatch'
 import { Route as AppDriversRouteImport } from './routes/_app/drivers'
 import { Route as AppFleetRouteImport } from './routes/_app/fleet'
+import { Route as AppIftaRouteImport } from './routes/_app/ifta'
 import { Route as AppLoadsRouteImport } from './routes/_app/loads'
 import { Route as AppMoneyRouteImport } from './routes/_app/money'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
@@ -48,6 +50,11 @@ const AppComplianceRoute = AppComplianceRouteImport.update({
   path: '/compliance',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppDispatchRoute = AppDispatchRouteImport.update({
+  id: '/dispatch',
+  path: '/dispatch',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppDriversRoute = AppDriversRouteImport.update({
   id: '/drivers',
   path: '/drivers',
@@ -56,6 +63,11 @@ const AppDriversRoute = AppDriversRouteImport.update({
 const AppFleetRoute = AppFleetRouteImport.update({
   id: '/fleet',
   path: '/fleet',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppIftaRoute = AppIftaRouteImport.update({
+  id: '/ifta',
+  path: '/ifta',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppLoadsRoute = AppLoadsRouteImport.update({
@@ -128,8 +140,10 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/auth': typeof AuthRoute
   '/compliance': typeof AppComplianceRoute
+  '/dispatch': typeof AppDispatchRoute
   '/drivers': typeof AppDriversRouteWithChildren
   '/fleet': typeof AppFleetRouteWithChildren
+  '/ifta': typeof AppIftaRoute
   '/loads': typeof AppLoadsRoute
   '/money': typeof AppMoneyRoute
   '/reports': typeof AppReportsRoute
@@ -147,8 +161,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/compliance': typeof AppComplianceRoute
+  '/dispatch': typeof AppDispatchRoute
   '/drivers': typeof AppDriversRouteWithChildren
   '/fleet': typeof AppFleetRouteWithChildren
+  '/ifta': typeof AppIftaRoute
   '/loads': typeof AppLoadsRoute
   '/money': typeof AppMoneyRoute
   '/reports': typeof AppReportsRoute
@@ -169,8 +185,10 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/_app/compliance': typeof AppComplianceRoute
+  '/_app/dispatch': typeof AppDispatchRoute
   '/_app/drivers': typeof AppDriversRouteWithChildren
   '/_app/fleet': typeof AppFleetRouteWithChildren
+  '/_app/ifta': typeof AppIftaRoute
   '/_app/loads': typeof AppLoadsRoute
   '/_app/money': typeof AppMoneyRoute
   '/_app/reports': typeof AppReportsRoute
@@ -192,8 +210,10 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/compliance'
+    | '/dispatch'
     | '/drivers'
     | '/fleet'
+    | '/ifta'
     | '/loads'
     | '/money'
     | '/reports'
@@ -211,8 +231,10 @@ export interface FileRouteTypes {
   to:
     | '/auth'
     | '/compliance'
+    | '/dispatch'
     | '/drivers'
     | '/fleet'
+    | '/ifta'
     | '/loads'
     | '/money'
     | '/reports'
@@ -232,8 +254,10 @@ export interface FileRouteTypes {
     | '/_app'
     | '/auth'
     | '/_app/compliance'
+    | '/_app/dispatch'
     | '/_app/drivers'
     | '/_app/fleet'
+    | '/_app/ifta'
     | '/_app/loads'
     | '/_app/money'
     | '/_app/reports'
@@ -290,6 +314,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppComplianceRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/dispatch': {
+      id: '/_app/dispatch'
+      path: '/dispatch'
+      fullPath: '/dispatch'
+      preLoaderRoute: typeof AppDispatchRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/drivers': {
       id: '/_app/drivers'
       path: '/drivers'
@@ -302,6 +333,13 @@ declare module '@tanstack/react-router' {
       path: '/fleet'
       fullPath: '/fleet'
       preLoaderRoute: typeof AppFleetRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/ifta': {
+      id: '/_app/ifta'
+      path: '/ifta'
+      fullPath: '/ifta'
+      preLoaderRoute: typeof AppIftaRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/loads': {
@@ -424,8 +462,10 @@ const AppFleetRouteWithChildren = AppFleetRoute._addFileChildren(
 
 interface AppRouteRouteChildren {
   AppComplianceRoute: typeof AppComplianceRoute
+  AppDispatchRoute: typeof AppDispatchRoute
   AppDriversRoute: typeof AppDriversRouteWithChildren
   AppFleetRoute: typeof AppFleetRouteWithChildren
+  AppIftaRoute: typeof AppIftaRoute
   AppLoadsRoute: typeof AppLoadsRoute
   AppMoneyRoute: typeof AppMoneyRoute
   AppReportsRoute: typeof AppReportsRoute
@@ -437,8 +477,10 @@ interface AppRouteRouteChildren {
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppComplianceRoute: AppComplianceRoute,
+  AppDispatchRoute: AppDispatchRoute,
   AppDriversRoute: AppDriversRouteWithChildren,
   AppFleetRoute: AppFleetRouteWithChildren,
+  AppIftaRoute: AppIftaRoute,
   AppLoadsRoute: AppLoadsRoute,
   AppMoneyRoute: AppMoneyRoute,
   AppReportsRoute: AppReportsRoute,

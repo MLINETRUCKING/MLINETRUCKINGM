@@ -15,8 +15,10 @@ export const SECTIONS = [
   { to: "/fleet", label: "Fleet", roles: ["OWNER", "OFFICE", "ACCOUNTANT"], phase: 1 },
   { to: "/compliance", label: "Compliance", roles: ROLES, phase: 2 },
   { to: "/loads", label: "Loads", roles: ROLES, phase: 3 },
+  { to: "/dispatch", label: "Dispatch", roles: ["OWNER", "OFFICE", "ACCOUNTANT"], phase: 3 },
   { to: "/settlements", label: "Settlements", roles: ROLES, phase: 4 },
   { to: "/money", label: "Money", roles: ["OWNER", "ACCOUNTANT"], phase: 5 },
+  { to: "/ifta", label: "IFTA", roles: ["OWNER", "OFFICE", "ACCOUNTANT"], phase: 5 },
   { to: "/reports", label: "Reports", roles: ["OWNER", "ACCOUNTANT"], phase: 6 },
   { to: "/settings", label: "Settings", roles: ["OWNER"], phase: 0 },
 ] as const satisfies readonly { to: string; label: string; roles: readonly Role[]; phase: number }[];
