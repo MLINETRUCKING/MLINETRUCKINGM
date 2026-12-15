@@ -480,6 +480,8 @@ function RecordForm({
                   (f) =>
                     f.group === g &&
                     !f.hidden &&
+                    // New load: truck and trailer come from the driver, so they aren't shown.
+                    !(entity === "load" && !row && (f.name === "truckId" || f.name === "trailerId")) &&
                     (!f.when || f.when.is.includes(values[f.when.field] || "")),
                 )
                 .map((f) => (

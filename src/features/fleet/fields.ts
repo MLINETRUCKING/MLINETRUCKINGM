@@ -146,10 +146,10 @@ export const EXPENSE_FIELDS: Field[] = [
 
 export const FUEL_FIELDS: Field[] = [
   { name: "date", label: "Date", kind: "date", required: true, column: true, group: "Fuel" },
-  { name: "truckId", label: "Truck", kind: "rel", rel: "truck", column: true, group: "Fuel" },
+  { name: "truckId", label: "Truck", kind: "rel", rel: "truck", column: true, requiredNew: true, group: "Fuel" },
   { name: "driverId", label: "Driver", kind: "rel", rel: "driver", group: "Fuel" },
   { name: "location", label: "Station", kind: "text", column: true, group: "Fuel" },
-  { name: "state", label: "State (for IFTA)", kind: "text", column: true, group: "Fuel" },
+  { name: "state", label: "State (for IFTA)", kind: "select", options: US_STATES, column: true, group: "Fuel" },
   { name: "gallons", label: "Gallons", kind: "number", required: true, column: true, group: "Fuel" },
   { name: "amount", label: "Total ($)", kind: "number", required: true, column: true, group: "Fuel" },
   { name: "odometer", label: "Odometer", kind: "number", group: "Fuel" },

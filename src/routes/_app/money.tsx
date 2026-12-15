@@ -104,7 +104,7 @@ function Overview({ year }: { year: number }) {
         ).map(([l, v, note], i) => (
           <div key={l} className={`rounded-[16px] p-5 ${i === 6 ? "glow bg-card" : "bg-card"}`}>
             <p className="text-[14px]">{l}</p>
-            <p className={`display mt-4 text-[28px] leading-none ${i === 6 && v < 0 ? "text-destructive" : ""}`}>{usd(v)}</p>
+            <p className={`display mt-4 break-words text-[clamp(18px,1.6vw,28px)] leading-none ${i === 6 && v < 0 ? "text-destructive" : ""}`}>{usd(v)}</p>
             {note ? <p className="mt-2 text-[11px] text-muted-foreground">{note}</p> : null}
           </div>
         ))}

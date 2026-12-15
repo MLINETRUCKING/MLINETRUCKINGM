@@ -89,7 +89,17 @@ export async function save(entity: Entity, id: string | undefined, data: Row) {
     }
     if (d.status === "PAID" && !d.paidOn) d.paidOn = today;
   }
-  const row = id ? await delegate(entity).update({ where: { id }, data: d }) : await delegate(entity).create({ data: d });
+  let row: Row;
+  try {
+    row = id ? await delegate(entity).update({ where: { id }, data: d }) : await delegate(entity).create({ data: d });
+  } catch (e) {
+    // Unique field already used (truck/trailer unit, broker MC): say so plainly.
+    if ((e as { code?: string }).code === "P2002") {
+      const what = entity === "broker" ? "A broker with this MC # already exists." : entity === "truck" || entity === "trailer" ? `A ${entity} with this unit number already exists.` : "That value is already used by another record.";
+      throw new Error(what);
+    }
+    throw e;
+  }
   return row.id as string;
 }
 
