@@ -133,7 +133,7 @@ export function RecordsPage({
         }
       />
       {editing === "new" ? (
-        <div className="mx-auto w-full max-w-2xl shrink-0 rounded-[16px] bg-card/60 p-5">
+        <div className="mx-auto w-full max-w-4xl shrink-0">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-[17px]">New {noun}</h2>
             <span className="text-[12px] text-muted-foreground">Cancel at the bottom goes back to the list</span>
@@ -476,9 +476,9 @@ function RecordForm({
       ) : null}
       <fieldset disabled={readOnly} className="space-y-6">
         {groups.map((g) => (
-          <fieldset key={g}>
-            <legend className="label mb-2">{g}</legend>
-            <div className={stacked ? "grid gap-3" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]"}>
+          <fieldset key={g} className={stacked ? "rounded-[14px] bg-card p-4" : ""}>
+            <legend className={stacked ? "label float-left mb-3 w-full" : "label mb-2"}>{g}</legend>
+            <div className={stacked ? "clear-both grid grid-cols-1 gap-3 sm:grid-cols-6" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]"}>
               {fields
                 .filter(
                   (f) =>
@@ -491,7 +491,7 @@ function RecordForm({
                 .map((f) => (
                   <label
                     key={f.name}
-                    className={`block space-y-1 ${f.kind === "textarea" ? "sm:col-span-2" : ""}`}
+                    className={`block space-y-1 ${stacked ? span(f) : f.kind === "textarea" ? "sm:col-span-2" : ""}`}
                   >
                     <span className="text-[12px] text-muted-foreground">
                       {f.label}
@@ -650,4 +650,12 @@ function BrokerCheck({ mc }: { mc: string }) {
       ) : null}
     </section>
   );
+}
+
+/** Width of a field on the full-page form (6-column grid): short values share a row, long ones get room. */
+function span(f: Field) {
+  if (f.kind === "textarea") return "sm:col-span-6";
+  if (/State$|^state$/.test(f.name) || f.name === "cdlClass") return "sm:col-span-1";
+  if (f.kind === "rel" || /City$|name|address|email|vendor|location/i.test(f.name)) return "sm:col-span-3";
+  return "sm:col-span-2";
 }
