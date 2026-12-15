@@ -23,6 +23,7 @@ const TONE: Record<BillingState, string> = {
   AWAITING: "bg-highlight/60 text-foreground",
   OVERDUE: "bg-destructive/15 text-destructive",
   FUNDED: "bg-primary/20 text-foreground",
+  FUNDED_OVERDUE: "bg-highlight text-foreground ring-1 ring-destructive/40",
   PAID: "bg-primary text-primary-foreground",
   PAID_NO_AMOUNT: "bg-primary/40 text-foreground",
   SHORT: "bg-destructive text-white",
@@ -63,7 +64,7 @@ function Billing() {
   return (
     <>
       <PageTitle title="Billing" note="Where each delivered load stands: invoiced, funded, paid, short paid" />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-9">
         {BILLING_STATES.map(([k, l]) => (
           <button
             key={k}

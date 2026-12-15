@@ -19,6 +19,7 @@ export const BILLING_STATES = [
   ["AWAITING", "Awaiting payment"],
   ["OVERDUE", "Overdue (30+ days)"],
   ["FUNDED", "Funded"],
+  ["FUNDED_OVERDUE", "Funded, broker overdue"],
   ["PAID", "Paid in full"],
   ["PAID_NO_AMOUNT", "Paid, amount not entered"],
   ["SHORT", "Short paid"],
@@ -36,7 +37,8 @@ export function billingState(
     return "PAID";
   }
   if (l.paidOn || l.status === "PAID") return "PAID_NO_AMOUNT";
-  if (l.fundedOn) return "FUNDED";
+  const old = (d: string | null) => !!d && Date.parse(today) - Date.parse(d) > 30 * 86_400_000;
+  if (l.fundedOn) return old(l.invoicedOn ?? l.fundedOn) ? "FUNDED_OVERDUE" : "FUNDED";
   if (!l.invoicedOn && l.status !== "INVOICED") return "NOT_INVOICED";
   if (l.invoicedOn && Date.parse(today) - Date.parse(l.invoicedOn) > 30 * 86_400_000) return "OVERDUE";
   return "AWAITING";

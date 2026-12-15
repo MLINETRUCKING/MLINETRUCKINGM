@@ -410,7 +410,7 @@ function StatusPicker({ row }: { row: Row }) {
       disabled={busy}
       onClick={(e) => e.stopPropagation()}
       onChange={async (e) => {
-        const status = e.target.value as "BOOKED";
+        const status = e.target.value as "BOOKED" | "IN_TRANSIT" | "DELIVERED" | "INVOICED" | "PAID" | "CANCELLED";
         const rank: Record<string, number> = { BOOKED: 0, IN_TRANSIT: 1, DELIVERED: 2, INVOICED: 3, PAID: 4 };
         const lose = [
           row.status === "PAID" && status !== "PAID" && (row.paidOn || row.amountPaid != null) ? "the paid date and amount" : "",
