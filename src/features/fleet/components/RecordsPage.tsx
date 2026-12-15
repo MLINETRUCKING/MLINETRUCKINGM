@@ -136,9 +136,7 @@ export function RecordsPage({
         <div className="w-full shrink-0 rounded-[16px] bg-card/60 p-5">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-[17px]">New {noun}</h2>
-            <button type="button" onClick={() => setEditing(null)} className="text-[13px] text-muted-foreground hover:text-foreground">
-              ← Back to {title.toLowerCase()}
-            </button>
+            <span className="text-[12px] text-muted-foreground">Cancel at the bottom goes back to the list</span>
           </div>
           <RecordForm key="new" entity={entity} row={null} options={options} rows={data.rows as Row[]} readOnly={!writer} onDone={() => setEditing(null)} />
         </div>
