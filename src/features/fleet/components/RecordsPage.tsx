@@ -421,6 +421,7 @@ function RecordForm({
       if (!row && entity === "driver" && name === "type")
         return { ...v, ...defaults(entity, { ...v, type: value }) };
       // Load: picking a driver fills their truck and last-used trailer when empty.
+      if (entity === "load" && name === "driverId" && !value && !row) return { ...v, driverId: "", truckId: "", trailerId: "" };
       if (entity === "load" && name === "driverId" && value) {
         const truck = options.driver?.find((d) => d.id === value)?.truckId ?? "";
         const last = rows
@@ -503,7 +504,14 @@ function RecordForm({
                         disabled={readOnly}
                         placeholder={`Type to search ${f.label.toLowerCase()}…`}
                       />
-                    ) : f.kind === "select" ? (
+                    ) : null}
+                    {entity === "load" && !row && f.name === "driverId" && values.driverId ? (
+                      <span className="block text-[12px] text-muted-foreground">
+                        {values.truckId ? `Truck ${options.truck?.find((t) => t.id === values.truckId)?.label ?? ""}` : "No truck on file"} ·{" "}
+                        {values.trailerId ? `Trailer ${options.trailer?.find((t) => t.id === values.trailerId)?.label ?? ""}` : "No trailer on file"}
+                      </span>
+                    ) : null}
+                    {f.kind === "rel" ? null : f.kind === "select" ? (
                       <select
                         className={inputCls}
                         required={f.required || (!row && f.requiredNew)}
