@@ -411,6 +411,15 @@ function StatusPicker({ row }: { row: Row }) {
       onClick={(e) => e.stopPropagation()}
       onChange={async (e) => {
         const status = e.target.value as "BOOKED";
+        const rank: Record<string, number> = { BOOKED: 0, IN_TRANSIT: 1, DELIVERED: 2, INVOICED: 3, PAID: 4 };
+        const lose = [
+          row.status === "PAID" && status !== "PAID" && (row.paidOn || row.amountPaid != null) ? "the paid date and amount" : "",
+          (rank[status] ?? 9) <= 2 && row.invoicedOn ? "the invoiced date" : "",
+        ].filter(Boolean);
+        if (lose.length && !window.confirm(`This clears ${lose.join(" and ")} on load ${String(row.loadNumber)}. Continue?`)) {
+          e.target.value = String(row.status ?? "");
+          return;
+        }
         setBusy(true);
         try {
           await setLoadStatusFn({ data: { id: String(row.id), status } });

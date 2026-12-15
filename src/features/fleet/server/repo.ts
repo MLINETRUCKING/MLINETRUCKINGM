@@ -1,4 +1,5 @@
 import { db } from "@/lib/db.server";
+import { paymentStatus } from "@/features/billing/status";
 import type { Role } from "@/features/auth/roles";
 
 import { FIELDS, type Entity } from "../fields";
@@ -80,16 +81,23 @@ export async function list(entity: Entity, user: { id: string; role: Role }) {
 
 export async function save(entity: Entity, id: string | undefined, data: Row) {
   const d = toDb(entity, data);
-  // Marking a load invoiced or paid records today's date if none was entered.
   if (entity === "load") {
-    const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
-    if ((d.status === "INVOICED" || d.status === "PAID") && !d.invoicedOn) {
-      const prev = id ? await db().load.findUnique({ where: { id }, select: { invoicedOn: true } }) : null;
-      d.invoicedOn = prev?.invoicedOn ?? today;
+    const prev = id
+      ? await db().load.findUnique({ where: { id }, select: { status: true, invoicedOn: true, paidOn: true, amountPaid: true } })
+      : null;
+    const prevStatus = prev?.status ?? null;
+    if (prev && d.status === prevStatus) {
+      // Status untouched: billing fields decide (clearing a payment un-pays; an amount pays).
+      d.status = paymentStatus(prev.status, prev.paidOn !== null || prev.amountPaid !== null, {
+        invoicedOn: d.invoicedOn, fundedOn: d.fundedOn, paidOn: d.paidOn, amountPaid: d.amountPaid,
+      });
+    } else if (d.amountPaid !== null && d.amountPaid !== undefined && d.status !== "CANCELLED") {
+      d.status = "PAID";
     }
-    // An amount paid means the load is paid (Billing shows short or over).
-    if (d.amountPaid !== null && d.amountPaid !== undefined && d.status !== "CANCELLED") d.status = "PAID";
-    if (d.status === "PAID" && !d.paidOn) d.paidOn = today;
+    Object.assign(d, statusDates(prevStatus, d.status as LoadStatus, {
+      invoicedOn: (d.invoicedOn as Date | null | undefined) ?? null,
+      paidOn: (d.paidOn as Date | null | undefined) ?? null,
+    }));
   }
   let row: Row;
   try {
@@ -141,18 +149,30 @@ function addMpg(rows: Record<string, Json>[]) {
 }
 
 /** Set the status of several loads at once, filling invoiced/paid dates where missing. */
-/** Change one load's status from the list; invoiced/paid fill today's date when empty. */
-export async function setLoadStatus(id: string, status: "BOOKED" | "IN_TRANSIT" | "DELIVERED" | "INVOICED" | "PAID" | "CANCELLED") {
-  const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
-  const cur = await db().load.findUniqueOrThrow({ where: { id }, select: { invoicedOn: true, paidOn: true } });
-  await db().load.update({
-    where: { id },
-    data: {
-      status,
-      ...((status === "INVOICED" || status === "PAID") && !cur.invoicedOn ? { invoicedOn: today } : {}),
-      ...(status === "PAID" && !cur.paidOn ? { paidOn: today } : {}),
-    },
-  });
+type LoadStatus = "BOOKED" | "IN_TRANSIT" | "DELIVERED" | "INVOICED" | "PAID" | "CANCELLED";
+const RANK: Record<string, number> = { BOOKED: 0, IN_TRANSIT: 1, DELIVERED: 2, INVOICED: 3, PAID: 4 };
+
+/** Today in the office (Eastern time), as a date. */
+function officeToday() {
+  return new Date(`${new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" })}T00:00:00Z`);
+}
+
+/** Dates that go with a status change. Only a real change fills or clears anything. */
+function statusDates(from: string | null, to: LoadStatus, cur: { invoicedOn: Date | null; paidOn: Date | null }) {
+  const out: { invoicedOn?: Date | null; paidOn?: Date | null; amountPaid?: null } = {};
+  if (from === to || to === "CANCELLED") return out;
+  const today = officeToday();
+  if ((to === "INVOICED" || to === "PAID") && !cur.invoicedOn) out.invoicedOn = today;
+  if (to === "PAID" && !cur.paidOn) out.paidOn = today;
+  if (from === "PAID" && to !== "PAID") { out.paidOn = null; out.amountPaid = null; }
+  if (RANK[to] !== undefined && RANK[to] <= 2 && from !== null) out.invoicedOn = null;
+  return out;
+}
+
+/** Change one load's status from the list. */
+export async function setLoadStatus(id: string, status: LoadStatus) {
+  const cur = await db().load.findUniqueOrThrow({ where: { id }, select: { status: true, invoicedOn: true, paidOn: true } });
+  await db().load.update({ where: { id }, data: { status, ...statusDates(cur.status, status, cur) } });
 }
 
 export async function bulkLoadStatus(ids: string[], status: "INVOICED" | "PAID", date: string) {
