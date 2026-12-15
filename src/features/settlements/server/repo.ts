@@ -148,7 +148,13 @@ export async function detail(id: string, user: { id: string; role: Role }) {
   const candidates =
     s.status === "DRAFT" && user.role !== "DRIVER"
       ? await db().load.findMany({
-          where: { driverId: s.driverId, settlementId: null, status: { not: "CANCELLED" } },
+          // Only loads near this period: older ones were paid before the app existed.
+          where: {
+            driverId: s.driverId,
+            settlementId: null,
+            status: { not: "CANCELLED" },
+            pickupDate: { gte: new Date(s.periodStart.getTime() - 45 * 86_400_000), lte: s.periodEnd },
+          },
           select: { id: true, loadNumber: true, lane: true, pickupDate: true, rate: true, status: true },
           orderBy: { pickupDate: "desc" },
           take: 50,
