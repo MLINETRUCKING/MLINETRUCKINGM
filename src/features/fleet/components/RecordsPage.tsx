@@ -429,8 +429,9 @@ function RecordForm({
         return {
           ...v,
           driverId: value,
-          truckId: v.truckId || truck,
-          trailerId: v.trailerId || String(last?.trailerId ?? ""),
+          // New load (fields hidden): always the new driver's. Existing load: only fill empty fields.
+          truckId: !row ? truck : v.truckId || truck,
+          trailerId: !row ? String(last?.trailerId ?? "") : v.trailerId || String(last?.trailerId ?? ""),
         };
       }
       return { ...v, [name]: value };
