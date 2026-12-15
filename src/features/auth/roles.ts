@@ -16,6 +16,7 @@ export const SECTIONS = [
   { to: "/compliance", label: "Compliance", roles: ROLES, phase: 2 },
   { to: "/loads", label: "Loads", roles: ROLES, phase: 3 },
   { to: "/dispatch", label: "Dispatch", roles: ["OWNER", "OFFICE", "ACCOUNTANT"], phase: 3 },
+  { to: "/billing", label: "Billing", roles: ["OWNER", "OFFICE", "ACCOUNTANT"], phase: 5 },
   { to: "/settlements", label: "Settlements", roles: ROLES, phase: 4 },
   { to: "/money", label: "Money", roles: ["OWNER", "ACCOUNTANT"], phase: 5 },
   { to: "/ifta", label: "IFTA", roles: ["OWNER", "OFFICE", "ACCOUNTANT"], phase: 5 },

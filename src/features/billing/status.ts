@@ -1,0 +1,28 @@
+/** Billing state of one load, from its dates and what was paid. Shared by server and page. */
+export const BILLING_STATES = [
+  ["NOT_INVOICED", "Not invoiced"],
+  ["AWAITING", "Awaiting payment"],
+  ["OVERDUE", "Overdue (30+ days)"],
+  ["FUNDED", "Funded"],
+  ["PAID", "Paid in full"],
+  ["PAID_NO_AMOUNT", "Paid, amount not entered"],
+  ["SHORT", "Short paid"],
+  ["OVER", "Over paid"],
+] as const;
+export type BillingState = (typeof BILLING_STATES)[number][0];
+
+export function billingState(
+  l: { status: string; invoicedOn: string | null; fundedOn: string | null; paidOn: string | null; amountPaid: number | null; total: number },
+  today: string,
+): BillingState {
+  if (l.amountPaid !== null) {
+    if (l.amountPaid < l.total - 0.5) return "SHORT";
+    if (l.amountPaid > l.total + 0.5) return "OVER";
+    return "PAID";
+  }
+  if (l.paidOn || l.status === "PAID") return "PAID_NO_AMOUNT";
+  if (l.fundedOn) return "FUNDED";
+  if (!l.invoicedOn && l.status !== "INVOICED") return "NOT_INVOICED";
+  if (l.invoicedOn && Date.parse(today) - Date.parse(l.invoicedOn) > 30 * 86_400_000) return "OVERDUE";
+  return "AWAITING";
+}

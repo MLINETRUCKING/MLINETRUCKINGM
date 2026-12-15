@@ -2,7 +2,7 @@ import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { useQueryClient } from "@tanstack/react-query";
-import {
+import { BadgeDollarSign,
   LayoutGrid,
   LogOut,
   Menu,
@@ -36,6 +36,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/compliance": ShieldCheck,
   "/loads": Package,
   "/dispatch": CalendarDays,
+  "/billing": BadgeDollarSign,
   "/settlements": Receipt,
   "/money": Wallet,
   "/ifta": Fuel,

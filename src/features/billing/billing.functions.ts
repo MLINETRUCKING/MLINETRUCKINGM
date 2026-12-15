@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { AccessError, requireRole } from "@/features/auth/access.middleware";
+import { AccessError, requireRole, requireWriter } from "@/features/auth/access.middleware";
 
 import * as repo from "./server/repo";
 
@@ -48,3 +48,16 @@ export const issueInvoiceFn = createServerFn({ method: "POST" })
   .middleware([requireRole("OWNER", "OFFICE")])
   .validator((d: unknown) => z.object({ loadId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => ({ number: await repo.issueInvoice(data.loadId) }));
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
+
+export const billingLoadsFn = createServerFn({ method: "GET" })
+  .middleware([requireRole("OWNER", "OFFICE", "ACCOUNTANT")])
+  .handler(async () => (await import("./server/payments")).billingLoads());
+
+export const savePaymentFn = createServerFn({ method: "POST" })
+  .middleware([requireWriter])
+  .validator((d: unknown) =>
+    z.object({ id: z.string().uuid(), invoicedOn: day, fundedOn: day, paidOn: day, amountPaid: z.number().finite().nonnegative().nullable() }).parse(d),
+  )
+  .handler(async ({ data }) => (await import("./server/payments")).savePayment(data));

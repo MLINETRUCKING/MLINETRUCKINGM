@@ -115,6 +115,8 @@ export function RecordsPage({
     });
   }, [data.rows, q, status, from, to, entity, options]);
   const filtered = q || status || from || to;
+  /** New records, and every load, open as a full page instead of the side panel. */
+  const full = editing === "new" || (entity === "load" && editing !== null);
 
   return (
     <>
@@ -122,7 +124,7 @@ export function RecordsPage({
         title={title}
         note={`${filtered ? `${rows.length} of ` : ""}${data.rows.length} ${noun}${data.rows.length === 1 ? "" : "s"}`}
         action={
-          writer && editing !== "new" ? (
+          writer && !full ? (
             <Button
               onClick={() => setEditing("new")}
               className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80"
@@ -132,13 +134,22 @@ export function RecordsPage({
           ) : null
         }
       />
-      {editing === "new" ? (
+      {full ? (
         <div className="mx-auto w-full max-w-4xl shrink-0">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-[17px]">New {noun}</h2>
+            <h2 className="text-[17px]">{editing === "new" ? `New ${noun}` : `Load ${String(editing.loadNumber ?? "")}`}</h2>
             <span className="text-[12px] text-muted-foreground">Cancel at the bottom goes back to the list</span>
           </div>
-          <RecordForm key="new" stacked entity={entity} row={null} options={options} rows={data.rows as Row[]} readOnly={!writer} onDone={() => setEditing(null)} />
+          <RecordForm
+            key={editing === "new" ? "new" : editing.id}
+            stacked
+            entity={entity}
+            row={editing === "new" ? null : editing}
+            options={options}
+            rows={data.rows as Row[]}
+            readOnly={!writer}
+            onDone={() => setEditing(null)}
+          />
         </div>
       ) : (
       <>

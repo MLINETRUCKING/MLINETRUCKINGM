@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppBillingRouteImport } from './routes/_app/billing'
 import { Route as AppComplianceRouteImport } from './routes/_app/compliance'
 import { Route as AppDispatchRouteImport } from './routes/_app/dispatch'
 import { Route as AppDriversRouteImport } from './routes/_app/drivers'
@@ -43,6 +44,11 @@ const AuthRoute = AuthRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppBillingRoute = AppBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppComplianceRoute = AppComplianceRouteImport.update({
@@ -139,6 +145,7 @@ const AppFleetKindIdRoute = AppFleetKindIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/auth': typeof AuthRoute
+  '/billing': typeof AppBillingRoute
   '/compliance': typeof AppComplianceRoute
   '/dispatch': typeof AppDispatchRoute
   '/drivers': typeof AppDriversRouteWithChildren
@@ -160,6 +167,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
+  '/billing': typeof AppBillingRoute
   '/compliance': typeof AppComplianceRoute
   '/dispatch': typeof AppDispatchRoute
   '/drivers': typeof AppDriversRouteWithChildren
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_app/billing': typeof AppBillingRoute
   '/_app/compliance': typeof AppComplianceRoute
   '/_app/dispatch': typeof AppDispatchRoute
   '/_app/drivers': typeof AppDriversRouteWithChildren
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/billing'
     | '/compliance'
     | '/dispatch'
     | '/drivers'
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
+    | '/billing'
     | '/compliance'
     | '/dispatch'
     | '/drivers'
@@ -253,6 +264,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/auth'
+    | '/_app/billing'
     | '/_app/compliance'
     | '/_app/dispatch'
     | '/_app/drivers'
@@ -305,6 +317,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/billing': {
+      id: '/_app/billing'
+      path: '/billing'
+      fullPath: '/billing'
+      preLoaderRoute: typeof AppBillingRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/compliance': {
@@ -461,6 +480,7 @@ const AppFleetRouteWithChildren = AppFleetRoute._addFileChildren(
 )
 
 interface AppRouteRouteChildren {
+  AppBillingRoute: typeof AppBillingRoute
   AppComplianceRoute: typeof AppComplianceRoute
   AppDispatchRoute: typeof AppDispatchRoute
   AppDriversRoute: typeof AppDriversRouteWithChildren
@@ -476,6 +496,7 @@ interface AppRouteRouteChildren {
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppBillingRoute: AppBillingRoute,
   AppComplianceRoute: AppComplianceRoute,
   AppDispatchRoute: AppDispatchRoute,
   AppDriversRoute: AppDriversRouteWithChildren,

@@ -124,7 +124,9 @@ export const LOAD_FIELDS: Field[] = [
   { name: "deadheadMiles", label: "Deadhead (empty) miles", kind: "number", group: "Money & miles" },
   { name: "status", label: "Status", kind: "select", options: LOAD_STATUS, column: true, group: "Billing" },
   { name: "invoicedOn", label: "Invoiced on", kind: "date", group: "Billing" },
-  { name: "paidOn", label: "Paid / funded on", kind: "date", group: "Billing" },
+  { name: "fundedOn", label: "Funded on", kind: "date", group: "Billing" },
+  { name: "paidOn", label: "Paid on", kind: "date", group: "Billing" },
+  { name: "amountPaid", label: "Amount paid ($)", kind: "number", group: "Billing" },
   { name: "notes", label: "Notes", kind: "textarea", group: "Notes" },
 ];
 
