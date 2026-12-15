@@ -133,12 +133,12 @@ export function RecordsPage({
         }
       />
       {editing === "new" ? (
-        <div className="w-full shrink-0 rounded-[16px] bg-card/60 p-5">
+        <div className="mx-auto w-full max-w-2xl shrink-0 rounded-[16px] bg-card/60 p-5">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-[17px]">New {noun}</h2>
             <span className="text-[12px] text-muted-foreground">Cancel at the bottom goes back to the list</span>
           </div>
-          <RecordForm key="new" entity={entity} row={null} options={options} rows={data.rows as Row[]} readOnly={!writer} onDone={() => setEditing(null)} />
+          <RecordForm key="new" stacked entity={entity} row={null} options={options} rows={data.rows as Row[]} readOnly={!writer} onDone={() => setEditing(null)} />
         </div>
       ) : (
       <>
@@ -365,7 +365,9 @@ function RecordForm({
   rows,
   onDone,
   readOnly,
+  stacked,
 }: {
+  stacked?: boolean;
   entity: Entity;
   row: Row | null;
   options: Options;
@@ -476,7 +478,7 @@ function RecordForm({
         {groups.map((g) => (
           <fieldset key={g}>
             <legend className="label mb-2">{g}</legend>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
+            <div className={stacked ? "grid max-w-xl gap-3" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]"}>
               {fields
                 .filter(
                   (f) =>
