@@ -1,6 +1,6 @@
 import { db } from "@/lib/db.server";
 
-import { paymentStatus } from "../status";
+import { billingChanged, paymentStatus } from "../status";
 
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -38,7 +38,8 @@ export type PaymentInput = { id: string; invoicedOn: string | null; fundedOn: st
 /** Record billing dates and the amount paid; moves the load's status along with them. */
 export async function savePayment(p: PaymentInput) {
   const d = (s: string | null) => (s ? new Date(`${s}T00:00:00Z`) : null);
-  const cur = await db().load.findUniqueOrThrow({ where: { id: p.id }, select: { status: true, paidOn: true, amountPaid: true } });
+  const cur = await db().load.findUniqueOrThrow({ where: { id: p.id }, select: { status: true, invoicedOn: true, fundedOn: true, paidOn: true, amountPaid: true } });
+  if (!billingChanged(cur, { ...p, invoicedOn: d(p.invoicedOn), fundedOn: d(p.fundedOn), paidOn: d(p.paidOn) })) return;
   const status = paymentStatus(cur.status, cur.paidOn !== null || cur.amountPaid !== null, p) as typeof cur.status;
   await db().load.update({
     where: { id: p.id },

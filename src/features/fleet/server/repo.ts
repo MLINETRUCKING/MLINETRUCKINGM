@@ -1,5 +1,5 @@
 import { db } from "@/lib/db.server";
-import { paymentStatus } from "@/features/billing/status";
+import { billingChanged, paymentStatus } from "@/features/billing/status";
 import type { Role } from "@/features/auth/roles";
 
 import { FIELDS, type Entity } from "../fields";
@@ -83,10 +83,10 @@ export async function save(entity: Entity, id: string | undefined, data: Row) {
   const d = toDb(entity, data);
   if (entity === "load") {
     const prev = id
-      ? await db().load.findUnique({ where: { id }, select: { status: true, invoicedOn: true, paidOn: true, amountPaid: true } })
+      ? await db().load.findUnique({ where: { id }, select: { status: true, invoicedOn: true, fundedOn: true, paidOn: true, amountPaid: true } })
       : null;
     const prevStatus = prev?.status ?? null;
-    if (prev && d.status === prevStatus) {
+    if (prev && d.status === prevStatus && billingChanged(prev, d)) {
       // Status untouched: billing fields decide (clearing a payment un-pays; an amount pays).
       d.status = paymentStatus(prev.status, prev.paidOn !== null || prev.amountPaid !== null, {
         invoicedOn: d.invoicedOn, fundedOn: d.fundedOn, paidOn: d.paidOn, amountPaid: d.amountPaid,

@@ -1,3 +1,9 @@
+const key = (v: unknown) => (v === null || v === undefined || v === "" ? "" : v instanceof Date ? v.toISOString().slice(0, 10) : String(Number(v) || v));
+/** True when any billing field differs between the saved row and the new values. */
+export function billingChanged(prev: Record<string, unknown>, next: Record<string, unknown>) {
+  return ["invoicedOn", "fundedOn", "paidOn", "amountPaid"].some((k) => key(prev[k]) !== key(next[k]));
+}
+
 /** Load status after a billing change. A load only stays paid while it has a paid date or amount,
  *  except imported PAID loads that never had either. */
 export function paymentStatus(
