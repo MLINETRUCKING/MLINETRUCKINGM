@@ -122,7 +122,7 @@ export function RecordsPage({
         title={title}
         note={`${filtered ? `${rows.length} of ` : ""}${data.rows.length} ${noun}${data.rows.length === 1 ? "" : "s"}`}
         action={
-          writer ? (
+          writer && editing !== "new" ? (
             <Button
               onClick={() => setEditing("new")}
               className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80"
@@ -132,6 +132,18 @@ export function RecordsPage({
           ) : null
         }
       />
+      {editing === "new" ? (
+        <div className="w-full shrink-0 rounded-[16px] bg-card/60 p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-[17px]">New {noun}</h2>
+            <button type="button" onClick={() => setEditing(null)} className="text-[13px] text-muted-foreground hover:text-foreground">
+              ← Back to {title.toLowerCase()}
+            </button>
+          </div>
+          <RecordForm key="new" entity={entity} row={null} options={options} rows={data.rows as Row[]} readOnly={!writer} onDone={() => setEditing(null)} />
+        </div>
+      ) : (
+      <>
       {tabs}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <label className="relative min-w-[220px] flex-1 sm:max-w-sm">
@@ -265,7 +277,7 @@ export function RecordsPage({
                     <tr
                       key={r.id}
                       onClick={() => setEditing(r)}
-                      className={`cursor-pointer border-t border-border/70 hover:bg-accent/60 ${editing !== "new" && editing?.id === r.id ? "bg-secondary" : ""}`}
+                      className={`cursor-pointer border-t border-border/70 hover:bg-accent/60 ${editing?.id === r.id ? "bg-secondary" : ""}`}
                     >
                       {cols.map((c, i) => (
                         <td key={c.name} className="whitespace-nowrap px-4 py-3">
@@ -298,9 +310,7 @@ export function RecordsPage({
           </>
         }
         title={
-          editing === "new"
-            ? `New ${noun}`
-            : editing
+          editing
               ? hasDetail
                 ? String(entity === "driver" ? editing.name : `${noun === "truck" ? "Truck" : "Trailer"} ${String(editing.unit)}`)
                 : `${writer ? "Edit" : ""} ${noun}`.trim()
@@ -308,7 +318,7 @@ export function RecordsPage({
         }
         onClose={() => setEditing(null)}
         right={
-          editing !== null && editing !== "new" && hasDetail ? (
+          editing !== null && hasDetail ? (
             <RecordDetail
               key={editing.id}
               kind={entity as "driver" | "truck" | "trailer"}
@@ -330,9 +340,9 @@ export function RecordsPage({
             />
           ) : editing !== null ? (
             <RecordForm
-              key={editing === "new" ? "new" : editing.id}
+              key={editing.id}
               entity={entity}
-              row={editing === "new" ? null : editing}
+              row={editing}
               options={options}
               rows={data.rows as Row[]}
               readOnly={!writer}
@@ -341,6 +351,8 @@ export function RecordsPage({
           ) : null
         }
       />
+      </>
+      )}
     </>
   );
 }
