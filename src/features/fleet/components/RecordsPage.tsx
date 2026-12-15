@@ -319,7 +319,7 @@ export function RecordsPage({
                     >
                       {cols.map((c, i) => (
                         <td key={c.name} className="whitespace-nowrap px-4 py-3">
-                          {entity === "load" && c.name === "status" && writer ? (
+                          {entity === "load" && c.name === "status" && writer && !["INVOICED", "PAID"].includes(String(r.status)) ? (
                             <StatusPicker row={r} />
                           ) : (
                             <Cell
@@ -435,7 +435,7 @@ function StatusPicker({ row }: { row: Row }) {
       }}
       className="cursor-pointer rounded-full border-0 bg-secondary px-2 py-1 text-[12px] outline-none hover:bg-accent focus:ring-2 focus:ring-ring"
     >
-      {LOAD_STATUS.map(([v, l]) => (
+      {LOAD_STATUS.filter(([v]) => v !== "INVOICED" && v !== "PAID").map(([v, l]) => (
         <option key={v} value={v}>{l}</option>
       ))}
     </select>
