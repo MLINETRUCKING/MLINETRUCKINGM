@@ -90,6 +90,9 @@ export function RecordsPage({
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [formDirty, setFormDirty] = useState(false);
   const [backConfirm, setBackConfirm] = useState(false);
+  /** Saved loads open locked; the dispatcher presses Edit to change them. */
+  const [unlocked, setUnlocked] = useState(false);
+  const open = (r: Row | "new" | null) => { setUnlocked(false); setFormDirty(false); setBackConfirm(false); setEditing(r); };
   const hasDetail = entity === "driver" || entity === "truck" || entity === "trailer";
   // With the detail panel open, the left side is just a slim list.
   const slim = hasDetail && editing !== null;
@@ -128,7 +131,7 @@ export function RecordsPage({
         action={
           writer && !full ? (
             <Button
-              onClick={() => setEditing("new")}
+              onClick={() => open("new")}
               className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80"
             >
               New {noun} <Plus className="size-4" />
@@ -140,6 +143,12 @@ export function RecordsPage({
         <div className="mx-auto w-full max-w-4xl shrink-0">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-[17px]">{editing === "new" ? `New ${noun}` : `Load ${String(editing.loadNumber ?? "")}`}</h2>
+            <span className="flex items-center gap-3">
+            {editing !== "new" && writer && !unlocked ? (
+              <button type="button" onClick={() => setUnlocked(true)} className="rounded-[10px] bg-primary px-4 py-1.5 text-[13px] text-primary-foreground hover:bg-primary/80">
+                Edit
+              </button>
+            ) : null}
             {backConfirm ? (
               <span className="flex items-center gap-2 text-[12px]">
                 Unsaved changes.
@@ -157,15 +166,16 @@ export function RecordsPage({
                 ← Back to {noun}s
               </button>
             )}
+            </span>
           </div>
           <RecordForm
-            key={editing === "new" ? "new" : editing.id}
+            key={editing === "new" ? "new" : `${editing.id}-${unlocked}`}
             stacked
             entity={entity}
             row={editing === "new" ? null : editing}
             options={options}
             rows={data.rows as Row[]}
-            readOnly={!writer}
+            readOnly={!writer || (editing !== "new" && !unlocked)}
             onDirty={setFormDirty}
             onDone={() => { setFormDirty(false); setBackConfirm(false); setEditing(null); }}
           />
@@ -231,7 +241,7 @@ export function RecordsPage({
                 <li key={r.id}>
                   <button
                     type="button"
-                    onClick={() => setEditing(r)}
+                    onClick={() => open(r)}
                     className="w-full rounded-[16px] bg-card p-4 text-left text-[13px] active:bg-accent"
                   >
                     <div className="flex items-baseline justify-between gap-3">
@@ -304,7 +314,7 @@ export function RecordsPage({
                   rows.map((r) => (
                     <tr
                       key={r.id}
-                      onClick={() => setEditing(r)}
+                      onClick={() => open(r)}
                       className={`cursor-pointer border-t border-border/70 hover:bg-accent/60 ${editing?.id === r.id ? "bg-secondary" : ""}`}
                     >
                       {cols.map((c, i) => (
