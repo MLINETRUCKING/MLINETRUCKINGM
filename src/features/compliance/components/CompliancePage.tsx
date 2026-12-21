@@ -4,6 +4,8 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { FileText, Plus, Upload } from "lucide-react";
+import { DateInput } from "@/components/ui/date-input";
+import { mdy } from "@/lib/dates";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -181,7 +183,7 @@ export function CompliancePage({ role }: { role: Role }) {
                     >
                       <td className="whitespace-nowrap px-4 py-3">{e.subjectName}</td>
                       <td className="whitespace-nowrap px-4 py-3">{e.label}</td>
-                      <td className="px-4 py-3 tabular-nums">{e.dueDate}</td>
+                      <td className="px-4 py-3 tabular-nums">{mdy(e.dueDate)}</td>
                       <td className="whitespace-nowrap px-4 py-3">
                         <span
                           className={`rounded-full px-2 py-0.5 ${TONE[urgency(e.days)]}`}
@@ -224,6 +226,7 @@ export function CompliancePage({ role }: { role: Role }) {
               key={editing === "new" ? "new" : editing.key}
               entry={editing === "new" ? null : editing}
               options={data.options}
+              custom={data.entries.filter((e) => e.itemId !== null).map((e) => [e.subject, e.kind] as const)}
               onDone={() => setEditing(null)}
             />
           ) : null
@@ -236,10 +239,12 @@ export function CompliancePage({ role }: { role: Role }) {
 function ItemForm({
   entry,
   options,
+  custom,
   onDone,
 }: {
   entry: Entry | null;
   options: Data["options"];
+  custom: (readonly [string, string])[];
   onDone: () => void;
 }) {
   const qc = useQueryClient();
@@ -250,6 +255,12 @@ function ItemForm({
   const [dueDate, setDueDate] = useState(entry?.dueDate ?? "");
   const [notes, setNotes] = useState(entry?.notes ?? "");
   const [file, setFile] = useState<File | null>(null);
+  /** Saved items open locked; Edit unlocks them. */
+  const [locked, setLocked] = useState(entry !== null);
+  const [adding, setAdding] = useState(false);
+  const builtIn = KINDS[subject];
+  const extra = [...new Set(custom.filter(([s, k]) => s === subject && !builtIn.some(([v]) => v === k)).map(([, k]) => k))];
+  if (kind && !builtIn.some(([v]) => v === kind) && !extra.includes(kind) && !adding) extra.push(kind);
 
   const done = async (msg: string) => {
     await qc.invalidateQueries({ queryKey: ["compliance"] });
@@ -278,7 +289,7 @@ function ItemForm({
           id: entry?.itemId ?? undefined,
           subject,
           subjectId: subject === "COMPANY" ? null : subjectId || null,
-          kind,
+          kind: kind.trim(),
           dueDate,
           notes: notes || null,
         },
@@ -307,6 +318,7 @@ function ItemForm({
         save.mutate();
       }}
     >
+      <fieldset disabled={locked} className="space-y-4">
       {isField ? (
         <p className="text-[13px] text-muted-foreground">
           Set the new expiry date. It also updates the profile.
@@ -354,18 +366,47 @@ function ItemForm({
             ) : null}
           </div>
           <label className="block space-y-1">
-            <span className="text-[12px] text-muted-foreground">What</span>
-            <select
-              className={inputCls}
-              value={kind}
-              onChange={(e) => setKind(e.target.value)}
-            >
-              {KINDS[subject].map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
+            <span className="flex items-center justify-between text-[12px] text-muted-foreground">
+              What
+              <button
+                type="button"
+                onClick={() => {
+                  setAdding(!adding);
+                  setKind(adding ? builtIn[0]![0] : "");
+                }}
+                className="text-[12px] text-primary hover:underline"
+              >
+                {adding ? "Pick from the list" : "+ New category"}
+              </button>
+            </span>
+            {adding ? (
+              <input
+                className={inputCls}
+                required
+                maxLength={40}
+                autoFocus
+                placeholder="e.g. Hazmat endorsement"
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+              />
+            ) : (
+              <select
+                className={inputCls}
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+              >
+                {builtIn.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+                {extra.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+            )}
           </label>
         </>
       )}
@@ -373,8 +414,8 @@ function ItemForm({
         <span className="text-[12px] text-muted-foreground">
           Due / expires *
         </span>
-        <input
-          type="date"
+        <DateInput
+          
           required
           className={inputCls}
           value={dueDate}
@@ -408,8 +449,9 @@ function ItemForm({
           </label>
         </>
       ) : null}
+      </fieldset>
       <div className="flex items-center justify-between gap-2">
-        {entry?.itemId ? (
+        {entry?.itemId && !locked ? (
           <Button
             type="button"
             variant="ghost"
@@ -426,6 +468,15 @@ function ItemForm({
           <Button type="button" variant="ghost" onClick={onDone}>
             Cancel
           </Button>
+          {locked ? (
+            <Button
+              type="button"
+              onClick={() => setLocked(false)}
+              className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80"
+            >
+              Edit
+            </Button>
+          ) : (
           <Button
             type="submit"
             disabled={save.isPending}
@@ -433,6 +484,7 @@ function ItemForm({
           >
             {save.isPending ? "Saving…" : "Save"}
           </Button>
+          )}
         </div>
       </div>
     </form>

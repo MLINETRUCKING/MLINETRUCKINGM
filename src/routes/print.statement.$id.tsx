@@ -1,5 +1,6 @@
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { mdy } from "@/lib/dates";
 import { Printer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/print/statement/$id")({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(reportQuery(params.id)),
   // The title becomes the PDF file name when saving.
   head: ({ loaderData }) => ({
-    meta: [{ title: loaderData ? `Settlement ${loaderData.driver.name} ${loaderData.periodStart} to ${loaderData.periodEnd}` : "Driver statement" }],
+    meta: [{ title: loaderData ? `Settlement ${loaderData.driver.name} ${mdy(loaderData.periodStart)} to ${mdy(loaderData.periodEnd)}` : "Driver statement" }],
   }),
   component: StatementPrint,
 });
@@ -55,7 +56,7 @@ function StatementPrint() {
     <div className="min-h-screen bg-white text-[13px] leading-snug text-black print:text-[10.5pt]">
       <div className="no-print sticky top-0 flex items-center justify-between border-b bg-white px-6 py-3">
         <span className="text-[13px] text-neutral-500">
-          Statement #{r.number} · {r.periodStart} to {r.periodEnd}
+          Statement #{r.number} · {mdy(r.periodStart)} to {mdy(r.periodEnd)}
           {r.status === "DRAFT" ? " · draft" : ""}
         </span>
         <Button onClick={() => window.print()} className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80">

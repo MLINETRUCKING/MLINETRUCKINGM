@@ -13,7 +13,7 @@ export async function billingLoads() {
     select: {
       id: true, loadNumber: true, brokerLoadNumber: true, status: true,
       pickupDate: true, deliveryDate: true, invoicedOn: true, fundedOn: true, paidOn: true,
-      rate: true, detention: true, extras: true, amountPaid: true,
+      rate: true, detention: true, extras: true, amountPaid: true, notes: true,
       broker: { select: { name: true } }, driver: { select: { name: true } },
     },
   });
@@ -29,16 +29,18 @@ export async function billingLoads() {
     fundedOn: iso(r.fundedOn),
     paidOn: iso(r.paidOn),
     amountPaid: num(r.amountPaid),
+    notes: r.notes,
     total: Number(r.rate) + (num(r.detention) ?? 0) + (num(r.extras) ?? 0),
   }));
 }
 
-export type PaymentInput = { id: string; invoicedOn: string | null; fundedOn: string | null; paidOn: string | null; amountPaid: number | null };
+export type PaymentInput = { id: string; invoicedOn: string | null; fundedOn: string | null; paidOn: string | null; amountPaid: number | null; notes?: string | null };
 
 /** Record billing dates and the amount paid; moves the load's status along with them. */
 export async function savePayment(p: PaymentInput) {
   const d = (s: string | null) => (s ? new Date(`${s}T00:00:00Z`) : null);
   const cur = await db().load.findUniqueOrThrow({ where: { id: p.id }, select: { status: true, invoicedOn: true, fundedOn: true, paidOn: true, amountPaid: true } });
+  if (p.notes !== undefined) await db().load.update({ where: { id: p.id }, data: { notes: p.notes } });
   if (!billingChanged(cur, { ...p, invoicedOn: d(p.invoicedOn), fundedOn: d(p.fundedOn), paidOn: d(p.paidOn) })) return;
   const status = paymentStatus(cur.status, cur.paidOn !== null || cur.amountPaid !== null, p) as typeof cur.status;
   await db().load.update({

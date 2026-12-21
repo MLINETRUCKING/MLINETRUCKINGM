@@ -1,12 +1,14 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { DateInput } from "@/components/ui/date-input";
+import { mdy } from "@/lib/dates";
 import { ArrowLeft, Printer, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ADDS, kindLabel, LINE_KINDS } from "@/features/settlements/kinds";
-import { addLineFn, deleteSettlementFn, removeLineFn, setLoadFn, setStatusFn } from "@/features/settlements/settlements.functions";
+import { addLineFn, deleteSettlementFn, fetchLoadsFn, removeLineFn, setLoadFn, setStatusFn } from "@/features/settlements/settlements.functions";
 import { settlementQuery } from "@/features/settlements/settlements.query";
 
 import { money, STATUS_TONE } from "@/features/settlements/format";
@@ -42,6 +44,14 @@ export function StatementView({ id, role, embedded, onDeleted }: { id: string; r
     useMutation({ mutationFn: fn, onSuccess: refresh, onError: (e) => toast.error(e instanceof Error ? e.message : "Something went wrong") });
   const status = run((to: "DRAFT" | "APPROVED" | "PAID") => setStatusFn({ data: { id, to } }));
   const load = run((v: { loadId: string; attach: boolean }) => setLoadFn({ data: { settlementId: id, ...v } }));
+  const fetchLoads = useMutation({
+    mutationFn: () => fetchLoadsFn({ data: { settlementId: id } }),
+    onSuccess: async (r) => {
+      toast[r.count ? "success" : "info"](r.count ? `${r.count} load${r.count === 1 ? "" : "s"} added` : "No new loads qualify. See the list below for why.");
+      await refresh();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Could not fetch loads"),
+  });
   const removeLine = run((lineId: string) => removeLineFn({ data: { id: lineId } }));
   const del = useMutation({
     mutationFn: () => deleteSettlementFn({ data: { id } }),
@@ -99,8 +109,8 @@ export function StatementView({ id, role, embedded, onDeleted }: { id: string; r
             <p className="label">M-Line Link Operation · Settlement S-{s.number}</p>
             <h1 className="display mt-2 text-[40px] leading-none">{s.driver}</h1>
             <p className="mt-2 text-[13px] text-muted-foreground">
-              {s.periodStart} – {s.periodEnd}
-              {s.payDate ? ` · paid ${s.payDate}` : ""}
+              {mdy(s.periodStart)} – {mdy(s.periodEnd)}
+              {s.payDate ? ` · paid ${mdy(s.payDate)}` : ""}
             </p>
             <p className="mt-1 text-[12px] text-muted-foreground">{s.terms}</p>
           </div>
@@ -167,7 +177,19 @@ export function StatementView({ id, role, embedded, onDeleted }: { id: string; r
         </section>
       ) : null}
 
-      <h2 className="mb-2 mt-8 text-[15px]">Loads</h2>
+      <div className="mb-2 mt-8 flex items-center justify-between gap-2">
+        <h2 className="text-[15px]">Loads</h2>
+        {draft ? (
+          <Button
+            variant="ghost"
+            className="no-print rounded-[10px] bg-card"
+            disabled={fetchLoads.isPending}
+            onClick={() => fetchLoads.mutate()}
+          >
+            {fetchLoads.isPending ? "Fetching…" : "Fetch loads"}
+          </Button>
+        ) : null}
+      </div>
       <div className="overflow-x-auto rounded-[16px] bg-card p-2">
         <table className="w-full text-[13px]">
           <thead>
@@ -192,7 +214,7 @@ export function StatementView({ id, role, embedded, onDeleted }: { id: string; r
                   <td className="px-4 py-2.5">{l.loadNumber}</td>
                   <td className="px-4 py-2.5">{l.broker ?? "—"}</td>
                   <td className="px-4 py-2.5">{l.lane ?? "—"}</td>
-                  <td className="px-4 py-2.5 tabular-nums">{l.pickupDate ?? "—"}</td>
+                  <td className="px-4 py-2.5 tabular-nums">{l.pickupDate ? mdy(l.pickupDate) : "—"}</td>
                   <td className="px-4 py-2.5 tabular-nums">{l.loadedMiles ?? "—"}</td>
                   <td className="px-4 py-2.5 tabular-nums">{money(l.pay)}</td>
                   <td className="no-print px-4 py-2.5 text-right">
@@ -207,6 +229,19 @@ export function StatementView({ id, role, embedded, onDeleted }: { id: string; r
             )}
           </tbody>
         </table>
+        {draft && s.skipped.length ? (
+          <div className="no-print border-t border-border/70 px-4 py-3 text-[12px]">
+            <p className="mb-1 text-muted-foreground">This driver's other loads around these dates:</p>
+            <ul className="space-y-0.5">
+              {s.skipped.map((k) => (
+                <li key={k.id}>
+                  <span className="tabular-nums">{k.loadNumber}</span>
+                  <span className="text-muted-foreground">{k.date ? ` · ${mdy(k.date)}` : ""} · {k.reason}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {draft && s.candidates.length ? (
           <div className="no-print border-t border-border/70 p-3">
             <select className={inputCls} value="" onChange={(e) => e.target.value && load.mutate({ loadId: e.target.value, attach: true })}>
@@ -232,7 +267,7 @@ export function StatementView({ id, role, embedded, onDeleted }: { id: string; r
             ) : (
               s.lines.map((l) => (
                 <tr key={l.id} className="border-t border-border/70 first:border-0">
-                  <td className="px-4 py-2.5 tabular-nums">{l.date ?? ""}</td>
+                  <td className="px-4 py-2.5 tabular-nums">{mdy(l.date)}</td>
                   <td className="px-4 py-2.5">{kindLabel(l.kind)}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">{l.description ?? ""}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">
@@ -283,7 +318,7 @@ function AddLine({ settlementId, onDone }: { settlementId: string; onDone: () =>
           </option>
         ))}
       </select>
-      <input aria-label="Date" type="date" className={inputCls} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />
+      <DateInput aria-label="Date"  className={inputCls} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />
       <input aria-label="Description" placeholder="Description" className={inputCls} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} />
       <input aria-label="Amount" required type="number" step="0.01" min="0.01" placeholder="Amount" className={inputCls} value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />
       <Button type="submit" disabled={add.isPending} className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80">

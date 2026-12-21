@@ -12,7 +12,12 @@ export function Combobox({
   required,
   disabled,
   className = "",
+  onCreate,
+  createLabel = "Add",
 }: {
+  /** When set, typing a name that isn't listed offers to create it. */
+  onCreate?: (label: string) => Promise<string | void> | void;
+  createLabel?: string;
   options: Opt[];
   value: string;
   onChange: (id: string) => void;
@@ -42,6 +47,15 @@ export function Combobox({
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
+  const typed = q.trim();
+  const canCreate = !!onCreate && typed.length > 0 && !options.some((o) => o.label.toLowerCase() === typed.toLowerCase());
+  const create = async () => {
+    if (!onCreate || !typed) return;
+    setOpen(false);
+    setQ("");
+    const id = await onCreate(typed);
+    if (id) onChange(id);
+  };
   const pick = (o: Opt) => {
     onChange(o.id);
     setQ("");
@@ -78,6 +92,7 @@ export function Combobox({
           } else if (e.key === "Enter" && open) {
             e.preventDefault();
             if (hits[hi]) pick(hits[hi]);
+            else if (canCreate) void create();
           } else if (e.key === "Escape") {
             setOpen(false);
           }
@@ -103,8 +118,21 @@ export function Combobox({
           role="listbox"
           className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-[10px] bg-card p-1 text-[14px] shadow-lg ring-1 ring-border"
         >
+          {canCreate ? (
+            <li
+              role="option"
+              aria-selected={false}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                void create();
+              }}
+              className="cursor-pointer rounded-[8px] px-3 py-1.5 text-primary hover:bg-accent"
+            >
+              + {createLabel} “{typed}”
+            </li>
+          ) : null}
           {hits.length === 0 ? (
-            <li className="px-3 py-2 text-muted-foreground">No match</li>
+            canCreate ? null : <li className="px-3 py-2 text-muted-foreground">No match</li>
           ) : (
             hits.map((o, i) => (
               <li

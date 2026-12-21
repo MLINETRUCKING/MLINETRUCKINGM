@@ -1,4 +1,6 @@
+import { mdy } from "@/lib/dates";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { DateInput } from "@/components/ui/date-input";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -325,7 +327,7 @@ function Receivables() {
           <span className="px-2">
             {picked.size} selected · {usd2(pickedTotal)}
           </span>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className="rounded-[10px] border-0 bg-secondary px-2 py-1 outline-none focus:ring-2 focus:ring-ring" />
+          <DateInput  value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" className="rounded-[10px] border-0 bg-secondary px-2 py-1 outline-none focus:ring-2 focus:ring-ring" />
           <Button size="sm" variant="ghost" disabled={mark.isPending} onClick={() => mark.mutate("INVOICED")}>
             Mark invoiced
           </Button>
@@ -373,7 +375,7 @@ function Receivables() {
                   <Td>{r.loadNumber}</Td>
                   <Td>{r.broker}</Td>
                   <Td>{r.status.toLowerCase()}</Td>
-                  <Td>{r.invoicedOn ?? "—"}</Td>
+                  <Td>{r.invoicedOn ? mdy(r.invoicedOn) : "—"}</Td>
                   <Td>{usd2(r.amount)}</Td>
                   <Td>
                     <span className={(r.age ?? 0) > 30 ? "rounded-full bg-destructive/15 px-2 py-0.5 text-destructive" : ""}>{r.age == null ? "—" : `${r.age} days`}</span>

@@ -4,6 +4,8 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { Plus, Search, X } from "lucide-react";
+import { DateInput } from "@/components/ui/date-input";
+import { mdy } from "@/lib/dates";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -38,6 +40,7 @@ function cellText(f: Field, row: Row, options: Options) {
   if (v == null) return "";
   if (f.kind === "rel") return options[f.rel!]?.find((o) => o.id === v)?.label ?? "";
   if (f.kind === "select") return f.options?.find((o) => o[0] === v)?.[1] ?? String(v);
+  if (f.kind === "date") return `${String(v)} ${mdy(v)}`;
   return String(v);
 }
 
@@ -57,7 +60,7 @@ function Cell({ f, row, options }: { f: Field; row: Row; options: Options }) {
     return <>{options[f.rel!]?.find((o) => o.id === v)?.label ?? "—"}</>;
   if (f.kind === "select")
     return <>{f.options?.find((o) => o[0] === v)?.[1] ?? String(v)}</>;
-  if (f.kind === "date" && !EXPIRY.has(f.name)) return <span className="tabular-nums">{String(v)}</span>;
+  if (f.kind === "date" && !EXPIRY.has(f.name)) return <span className="tabular-nums">{mdy(v)}</span>;
   if (f.kind === "date") {
     const d = daysUntil(v);
     const tone =
@@ -69,7 +72,7 @@ function Cell({ f, row, options }: { f: Field; row: Row; options: Options }) {
             ? "bg-primary text-primary-foreground"
             : "";
     return (
-      <span className={`rounded-full px-2 py-0.5 ${tone}`}>{String(v)}</span>
+      <span className={`rounded-full px-2 py-0.5 ${tone}`}>{mdy(v)}</span>
     );
   }
   return <>{String(v)}</>;
@@ -210,9 +213,9 @@ export function RecordsPage({
             </div>
             <div className="flex items-center gap-1 text-[12px] text-muted-foreground">
               Pickup
-              <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Pickup from" className="rounded-[10px] border-0 bg-card px-2 py-1 text-[13px] outline-none focus:ring-2 focus:ring-ring" />
+              <DateInput  value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Pickup from" className="rounded-[10px] border-0 bg-card px-2 py-1 text-[13px] outline-none focus:ring-2 focus:ring-ring" />
               to
-              <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Pickup to" className="rounded-[10px] border-0 bg-card px-2 py-1 text-[13px] outline-none focus:ring-2 focus:ring-ring" />
+              <DateInput  value={to} onChange={(e) => setTo(e.target.value)} aria-label="Pickup to" className="rounded-[10px] border-0 bg-card px-2 py-1 text-[13px] outline-none focus:ring-2 focus:ring-ring" />
             </div>
           </>
         ) : null}
@@ -595,6 +598,21 @@ function RecordForm({
                         required={f.required || (!row && f.requiredNew)}
                         disabled={readOnly}
                         placeholder={`Type to search ${f.label.toLowerCase()}…`}
+                        onCreate={
+                          f.rel === "broker" && !readOnly
+                            ? async (name) => {
+                                try {
+                                  const { id } = await saveRecordFn({ data: { entity: "broker", data: { name } } });
+                                  await qc.invalidateQueries({ queryKey: ["records"] });
+                                  toast.success(`Broker “${name}” added. Add MC # and contacts on the Brokers tab.`);
+                                  return id;
+                                } catch (e) {
+                                  toast.error(e instanceof Error ? e.message : "Could not add broker");
+                                }
+                              }
+                            : undefined
+                        }
+                        createLabel="Add new broker"
                       />
                     ) : null}
                     {entity === "load" && !row && f.name === "driverId" && values.driverId ? (
@@ -626,13 +644,18 @@ function RecordForm({
                         value={values[f.name]}
                         onChange={(e) => set(f.name, e.target.value)}
                       />
+                    ) : f.kind === "date" ? (
+                      <DateInput
+                        className={inputCls}
+                        required={f.required || (!row && f.requiredNew)}
+                        value={values[f.name] ?? ""}
+                        onChange={(e) => set(f.name, e.target.value)}
+                      />
                     ) : (
                       <input
                         className={inputCls}
                         type={
-                          f.kind === "date"
-                            ? "date"
-                            : f.kind === "number"
+                          f.kind === "number"
                               ? "number"
                               : "text"
                         }

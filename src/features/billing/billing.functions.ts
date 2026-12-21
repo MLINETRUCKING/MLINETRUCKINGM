@@ -58,6 +58,6 @@ export const billingLoadsFn = createServerFn({ method: "GET" })
 export const savePaymentFn = createServerFn({ method: "POST" })
   .middleware([requireWriter])
   .validator((d: unknown) =>
-    z.object({ id: z.string().uuid(), invoicedOn: day, fundedOn: day, paidOn: day, amountPaid: z.number().finite().nonnegative().nullable() }).parse(d),
+    z.object({ id: z.string().uuid(), invoicedOn: day, fundedOn: day, paidOn: day, amountPaid: z.number().finite().nonnegative().nullable(), notes: z.string().max(4000).nullable().optional() }).parse(d),
   )
   .handler(async ({ data }) => (await import("./server/payments")).savePayment(data));

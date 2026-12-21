@@ -1,5 +1,7 @@
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { DateInput } from "@/components/ui/date-input";
+import { mdy } from "@/lib/dates";
 import { ArrowLeft, Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -54,8 +56,8 @@ function DriverPage() {
               {[d.phone, d.email, d.truck ? `Truck ${d.truck.unit}` : null, d.pay].filter(Boolean).join(" · ")}
             </p>
             <p className="mt-1 text-[12px] text-muted-foreground">
-              {d.hiredOn ? `Hired ${d.hiredOn}` : ""}
-              {d.terminatedOn ? ` · Last day ${d.terminatedOn}${d.terminationReason ? ` (${d.terminationReason})` : ""}` : ""}
+              {d.hiredOn ? `Hired ${mdy(d.hiredOn)}` : ""}
+              {d.terminatedOn ? ` · Last day ${mdy(d.terminatedOn)}${d.terminationReason ? ` (${d.terminationReason})` : ""}` : ""}
             </p>
           </div>
           <div className="flex flex-col items-end gap-2">
@@ -115,7 +117,7 @@ function DriverPage() {
                     {kindLabel("DRIVER", c.kind)}
                     {c.notes ? <span className="text-muted-foreground"> · {c.notes}</span> : null}
                   </span>
-                  <span className="tabular-nums">{c.dueDate}</span>
+                  <span className="tabular-nums">{mdy(c.dueDate)}</span>
                 </li>
               ))}
             </ul>
@@ -130,7 +132,7 @@ function DriverPage() {
               {d.settlements.map((s) => (
                 <li key={s.id} className="flex justify-between py-2">
                   <Link to="/settlements/$id" params={{ id: s.id }} className="hover:underline">
-                    S-{s.number} · {s.periodEnd}
+                    S-{s.number} · {mdy(s.periodEnd)}
                   </Link>
                   <span className="tabular-nums">
                     {money(s.net)} <span className="text-muted-foreground">· {s.status.toLowerCase()}</span>
@@ -171,7 +173,7 @@ function OffboardForm({ onSubmit }: { onSubmit: (v: { date: string; reason: stri
     >
       <label className="block space-y-1">
         <span className="text-[12px] text-muted-foreground">Last day</span>
-        <input type="date" required className={`${inputCls} w-full`} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />
+        <DateInput  required className={`${inputCls} w-full`} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />
       </label>
       <label className="block space-y-1">
         <span className="text-[12px] text-muted-foreground">Reason (quit, terminated, lease ended…)</span>
@@ -246,14 +248,14 @@ function StepRow({ s, writer, refresh }: { s: D["phases"][number]["steps"][numbe
         <p className={`text-[13px] ${s.doneOn ? "text-muted-foreground line-through decoration-1" : ""}`}>{s.label}</p>
         <p className="text-[11px] text-faint">
           {s.rule ? `49 CFR ${s.rule}` : ""}
-          {s.doneOn ? `${s.rule ? " · " : ""}done ${s.doneOn}` : ""}
+          {s.doneOn ? `${s.rule ? " · " : ""}done ${mdy(s.doneOn)}` : ""}
         </p>
       </div>
       {s.expires ? (
         <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           {s.key === "dq_retention" ? "Keep until" : "Expires"}
-          <input
-            type="date"
+          <DateInput
+            
             disabled={!writer}
             className={inputCls}
             value={exp}

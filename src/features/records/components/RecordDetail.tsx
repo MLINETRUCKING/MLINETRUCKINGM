@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, FileText, Upload } from "lucide-react";
+import { mdy } from "@/lib/dates";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -154,7 +155,7 @@ function Documents({ kind, id, canUpload }: { kind: RecordKind; id: string; canU
                   <div className="min-w-0 flex-1">
                     <a href={`/api/documents/${cur.id}`} target="_blank" rel="noreferrer" className="block truncate text-[14px] hover:underline">{g.title}</a>
                     <div className="text-[12px] text-muted-foreground">
-                      {categoryLabel(kind, g.category)} · v{cur.version} · {cur.date}
+                      {categoryLabel(kind, g.category)} · v{cur.version} · {mdy(cur.date)}
                       {cur.note ? ` · ${cur.note}` : ""}
                     </div>
                   </div>
@@ -170,7 +171,7 @@ function Documents({ kind, id, canUpload }: { kind: RecordKind; id: string; canU
                     {g.versions.map((v) => (
                       <li key={v.id} className="text-[12px]">
                         <a href={`/api/documents/${v.id}`} target="_blank" rel="noreferrer" className="hover:underline">v{v.version}</a>
-                        <span className="text-muted-foreground"> · {v.date} · {v.name}{v.note ? ` · ${v.note}` : ""}</span>
+                        <span className="text-muted-foreground"> · {mdy(v.date)} · {v.name}{v.note ? ` · ${v.note}` : ""}</span>
                       </li>
                     ))}
                   </ul>

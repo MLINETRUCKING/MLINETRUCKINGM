@@ -1,3 +1,4 @@
+import { mdy } from "@/lib/dates";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db.server";
 import type { Role } from "@/features/auth/roles";
@@ -90,7 +91,7 @@ export async function list(user: { id: string; role: Role }) {
     id: s.id,
     number: s.number,
     driver: s.driver.name,
-    period: `${iso(s.periodStart)} – ${iso(s.periodEnd)}`,
+    period: `${mdy(iso(s.periodStart))} – ${mdy(iso(s.periodEnd))}`,
     payDate: iso(s.payDate),
     status: s.status,
     loads: s._count.loads,
@@ -153,9 +154,12 @@ export async function detail(id: string, user: { id: string; role: Role }) {
             driverId: s.driverId,
             settlementId: null,
             status: { not: "CANCELLED" },
-            pickupDate: { gte: new Date(s.periodStart.getTime() - 45 * 86_400_000), lte: s.periodEnd },
+            OR: [
+              { deliveryDate: { gte: new Date(s.periodStart.getTime() - 45 * 86_400_000), lte: new Date(s.periodEnd.getTime() + 14 * 86_400_000) } },
+              { deliveryDate: null, pickupDate: { gte: new Date(s.periodStart.getTime() - 45 * 86_400_000), lte: new Date(s.periodEnd.getTime() + 14 * 86_400_000) } },
+            ],
           },
-          select: { id: true, loadNumber: true, lane: true, pickupDate: true, rate: true, status: true },
+          select: { id: true, loadNumber: true, lane: true, pickupDate: true, deliveryDate: true, rate: true, status: true },
           orderBy: { pickupDate: "desc" },
           take: 50,
         })
@@ -189,8 +193,58 @@ export async function detail(id: string, user: { id: string; role: Role }) {
       status: l.status,
     })),
     lines: s.lines.map((l) => ({ id: l.id, kind: l.kind, description: l.description, date: iso(l.date), amount: l.amount.toFixed(2) })),
-    candidates: candidates.map((c) => ({ id: c.id, label: `${c.loadNumber} · ${c.lane ?? ""} · ${iso(c.pickupDate) ?? ""} · $${c.rate.toFixed(2)} · ${c.status.toLowerCase()}` })),
+    candidates: candidates.map((c) => ({ id: c.id, label: `${c.loadNumber} · ${c.lane ?? ""} · ${c.deliveryDate ? `delivered ${mdy(iso(c.deliveryDate))}` : `picked up ${mdy(iso(c.pickupDate))}`} · $${c.rate.toFixed(2)} · ${c.status.toLowerCase()}` })),
+    skipped: s.status === "DRAFT" && user.role !== "DRIVER" ? await skipped(s.driverId, s.periodStart, s.periodEnd, s.id) : [],
   };
+}
+
+/** Driver's loads near the period that aren't on this statement, and why. */
+async function skipped(driverId: string, start: Date, end: Date, selfId: string) {
+  const DAY = 86_400_000;
+  const d = await db().driver.findUnique({ where: { id: driverId }, select: { payTrigger: true } });
+  const paidOnly = d?.payTrigger === "CUSTOMER_PAID";
+  const near = { gte: new Date(start.getTime() - 7 * DAY), lte: new Date(end.getTime() + 7 * DAY) };
+  const rows = await db().load.findMany({
+    where: {
+      driverId,
+      status: { not: "CANCELLED" },
+      OR: [{ settlementId: null }, { settlementId: { not: selfId } }],
+      AND: [{ OR: [{ deliveryDate: near }, { deliveryDate: null, pickupDate: near }] }],
+    },
+    select: { id: true, loadNumber: true, status: true, pickupDate: true, deliveryDate: true, settlement: { select: { number: true } } },
+    orderBy: { pickupDate: "asc" },
+    take: 30,
+  });
+  return rows.map((l) => {
+    const when = l.deliveryDate ?? l.pickupDate;
+    const verb = l.deliveryDate ? "delivered" : "picked up";
+    let reason: string;
+    if (l.settlement) reason = `already on S-${l.settlement.number}`;
+    else if (!when) reason = "no pickup or delivery date";
+    else if (when < start) reason = `${verb} ${Math.round((start.getTime() - when.getTime()) / DAY)} day(s) before the period`;
+    else if (when > end) reason = `${verb} ${Math.round((when.getTime() - end.getTime()) / DAY)} day(s) after the period`;
+    else if (paidOnly && l.status !== "PAID") reason = "not marked paid yet (this driver is paid after the customer pays)";
+    else if (!["DELIVERED", "INVOICED", "PAID"].includes(l.status)) reason = "not delivered yet";
+    else reason = "ready: press Fetch loads";
+    return { id: l.id, loadNumber: l.loadNumber, date: iso(when), reason };
+  });
+}
+
+/** Attach every load that now qualifies (e.g. marked paid after the draft was made). */
+export async function fetchLoads(settlementId: string) {
+  return db().$transaction(async (tx) => {
+    await assertDraft(tx, settlementId);
+    const s = await tx.settlement.findUniqueOrThrow({
+      where: { id: settlementId },
+      select: { driverId: true, periodStart: true, periodEnd: true, driver: { select: { payTrigger: true } } },
+    });
+    const n = await tx.load.updateMany({
+      where: eligibleWhere(s.driverId, s.periodStart, s.periodEnd, s.driver.payTrigger === "CUSTOMER_PAID"),
+      data: { settlementId },
+    });
+    await recalc(tx, settlementId);
+    return n.count;
+  });
 }
 
 export async function addLine(input: { settlementId: string; kind: string; description?: string | null; date?: string | null; amount: number }) {

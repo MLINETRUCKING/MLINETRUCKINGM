@@ -57,6 +57,11 @@ export const removeLineFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const fetchLoadsFn = createServerFn({ method: "POST" })
+  .middleware([OFFICE])
+  .validator((d: unknown) => z.object({ settlementId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => ({ count: await repo.fetchLoads(data.settlementId) }));
+
 export const setLoadFn = createServerFn({ method: "POST" })
   .middleware([OFFICE])
   .validator((d: unknown) => z.object({ settlementId: z.string().uuid(), loadId: z.string().uuid(), attach: z.boolean() }).parse(d))

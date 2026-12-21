@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Download } from "lucide-react";
+import { DateInput } from "@/components/ui/date-input";
 import { useState } from "react";
 
 import { PageTitle } from "@/components/layout/AppShell";
@@ -38,11 +39,11 @@ function Reports() {
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <label className="space-y-1">
           <span className="block text-[12px] text-muted-foreground">From</span>
-          <input type="date" className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateInput  className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} />
         </label>
         <label className="space-y-1">
           <span className="block text-[12px] text-muted-foreground">To</span>
-          <input type="date" className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} />
+          <DateInput  className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} />
         </label>
         <div className="flex flex-wrap gap-1 pb-1">
           {presets.map(([label, f, t]) => (

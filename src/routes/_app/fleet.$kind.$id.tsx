@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { mdy } from "@/lib/dates";
 import { ArrowLeft, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -79,7 +80,7 @@ function UnitPage() {
             ) : (
               u.inspections.map((i) => (
                 <tr key={i.id} className="border-t border-border/70 align-top">
-                  <td className="px-4 py-3 tabular-nums">{i.date}</td>
+                  <td className="px-4 py-3 tabular-nums">{mdy(i.date)}</td>
                   <td className="px-4 py-3">
                     {label(INSPECTION_TYPES, i.type)}
                     {i.level ? ` · Level ${i.level}` : ""}

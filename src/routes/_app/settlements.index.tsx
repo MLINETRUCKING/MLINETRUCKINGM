@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { DateInput } from "@/components/ui/date-input";
 import { Plus } from "lucide-react";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
 
 import { PageTitle } from "@/components/layout/AppShell";
+import { mdy } from "@/lib/dates";
 import { SplitView } from "@/components/layout/SplitView";
 import { money, STATUS_TONE } from "@/features/settlements/format";
 
@@ -26,8 +28,7 @@ function Settlements() {
   const { data } = useSuspenseQuery(settlementsQuery());
   const { user } = Route.useRouteContext();
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
-  const sel = data.rows.find((r) => r.id === selected);
+  const go = useNavigate();
   const office = user.role === "OWNER" || user.role === "OFFICE";
   return (
     <>
@@ -44,15 +45,7 @@ function Settlements() {
       />
       <SplitView
         id="settlements"
-        title={sel ? `S-${sel.number} · ${sel.driver}` : undefined}
-        onClose={() => setSelected(null)}
-        right={
-          selected ? (
-            <Suspense fallback={<p className="py-8 text-center text-[13px] text-muted-foreground">Loading…</p>}>
-              <StatementView key={selected} id={selected} role={user.role} embedded onDeleted={() => setSelected(null)} />
-            </Suspense>
-          ) : null
-        }
+        right={null}
         left={
       <div className="overflow-x-auto rounded-[16px] bg-card p-2">
         <table className="w-full text-[13px]">
@@ -74,7 +67,7 @@ function Settlements() {
               </tr>
             ) : (
               data.rows.map((s) => (
-                <tr key={s.id} onClick={() => setSelected(s.id)} className={`cursor-pointer border-t border-border/70 hover:bg-accent/60 ${selected === s.id ? "bg-secondary" : ""}`}>
+                <tr key={s.id} onClick={() => void go({ to: "/settlements/$id", params: { id: s.id } })} className="cursor-pointer border-t border-border/70 hover:bg-accent/60">
                   <td className="px-4 py-3">
                     <Link to="/settlements/$id" params={{ id: s.id }} className="underline-offset-2 hover:underline">
                       S-{s.number}
@@ -82,7 +75,7 @@ function Settlements() {
                   </td>
                   <td className="px-4 py-3">{s.driver}</td>
                   <td className="px-4 py-3 tabular-nums">{s.period}</td>
-                  <td className="px-4 py-3 tabular-nums">{s.payDate ?? "—"}</td>
+                  <td className="px-4 py-3 tabular-nums">{s.payDate ? mdy(s.payDate) : "—"}</td>
                   <td className="px-4 py-3">{s.loads}</td>
                   <td className="px-4 py-3 tabular-nums">{money(s.gross)}</td>
                   <td className="px-4 py-3 tabular-nums text-muted-foreground">
@@ -177,13 +170,13 @@ function NewForm({ drivers }: { drivers: { id: string; label: string; period: st
         {(["periodStart", "periodEnd"] as const).map((k) => (
           <label key={k} className="block space-y-1">
             <span className="text-[12px] text-muted-foreground">{k === "periodStart" ? "Period from" : "to"}</span>
-            <input type="date" required className={inputCls} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+            <DateInput  required className={inputCls} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
           </label>
         ))}
       </div>
       <label className="block space-y-1">
         <span className="text-[12px] text-muted-foreground">Pay date</span>
-        <input type="date" className={inputCls} value={v.payDate} onChange={(e) => setV({ ...v, payDate: e.target.value })} />
+        <DateInput  className={inputCls} value={v.payDate} onChange={(e) => setV({ ...v, payDate: e.target.value })} />
       </label>
       <p className="text-[12px] text-muted-foreground">Loads delivered in the period and not yet settled are added. For drivers paid after the customer pays, only paid loads count. You can add or remove loads next.</p>
       <div className="flex justify-end">

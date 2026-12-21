@@ -1,6 +1,8 @@
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import { DateInput } from "@/components/ui/date-input";
+import { mdy } from "@/lib/dates";
+import { MessageSquare, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -30,7 +32,7 @@ const TONE: Record<BillingState, string> = {
   OVER: "bg-foreground text-background",
 };
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-const short = (d: string | null) => (d ? `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(2, 4)}` : "—");
+const short = (d: string | null) => (d ? mdy(d) : "—");
 
 type Row = Awaited<ReturnType<typeof billingLoadsFn>>[number];
 
@@ -117,7 +119,7 @@ function Billing() {
                     onClick={() => setOpen(open === r.id ? null : r.id)}
                     className={`cursor-pointer border-t border-border/50 hover:bg-accent ${open === r.id ? "bg-accent" : ""}`}
                   >
-                    <td className="px-3 py-2">{r.loadNumber}{r.brokerLoadNumber ? <span className="text-muted-foreground"> · {r.brokerLoadNumber}</span> : null}</td>
+                    <td className="px-3 py-2">{r.notes ? <MessageSquare className="mr-1 inline size-3.5 text-muted-foreground" aria-label="Has comments" /> : null}{r.loadNumber}{r.brokerLoadNumber ? <span className="text-muted-foreground"> · {r.brokerLoadNumber}</span> : null}</td>
                     <td className="px-3 py-2">{r.broker ?? "—"}</td>
                     <td className="px-3 py-2">{r.driver ?? "—"}</td>
                     <td className="px-3 py-2">{short(r.date)}</td>
@@ -155,7 +157,9 @@ function PaymentForm({ row, readOnly, onDone }: { row: Row; readOnly: boolean; o
     fundedOn: row.fundedOn ?? "",
     paidOn: row.paidOn ?? "",
     amountPaid: row.amountPaid === null ? "" : String(row.amountPaid),
+    notes: row.notes ?? "",
   });
+  const [showNotes, setShowNotes] = useState(!!row.notes);
   const save = useMutation({
     mutationFn: () =>
       savePaymentFn({
@@ -165,6 +169,7 @@ function PaymentForm({ row, readOnly, onDone }: { row: Row; readOnly: boolean; o
           fundedOn: f.fundedOn || null,
           paidOn: f.paidOn || null,
           amountPaid: f.amountPaid === "" ? null : Number(f.amountPaid),
+          notes: f.notes.trim() || null,
         },
       }),
     onSuccess: async () => {
@@ -181,6 +186,9 @@ function PaymentForm({ row, readOnly, onDone }: { row: Row; readOnly: boolean; o
   const field = (k: keyof typeof f, label: string, type: "date" | "number") => (
     <label className="block space-y-1">
       <span className="text-[12px] text-muted-foreground">{label}</span>
+      {type === "date" ? (
+        <DateInput value={f[k]} disabled={readOnly} onChange={(e) => setF({ ...f, [k]: e.target.value })} className={inputCls} />
+      ) : (
       <input
         type={type}
         step={type === "number" ? "0.01" : undefined}
@@ -190,6 +198,7 @@ function PaymentForm({ row, readOnly, onDone }: { row: Row; readOnly: boolean; o
         onChange={(e) => setF({ ...f, [k]: e.target.value })}
         className={inputCls}
       />
+      )}
     </label>
   );
   return (
@@ -214,6 +223,25 @@ function PaymentForm({ row, readOnly, onDone }: { row: Row; readOnly: boolean; o
           <span className="text-destructive">Short {usd(-diff)}</span>
         ) : (
           <span>Over {usd(diff)}</span>
+        )}
+      </div>
+      <div className="col-span-2 sm:col-span-6">
+        {showNotes ? (
+          <label className="block space-y-1">
+            <span className="text-[12px] text-muted-foreground">Comments and description</span>
+            <textarea
+              rows={3}
+              value={f.notes}
+              disabled={readOnly}
+              onChange={(e) => setF({ ...f, notes: e.target.value })}
+              placeholder="e.g. Broker short paid lumper, dispute sent 12/20"
+              className={inputCls}
+            />
+          </label>
+        ) : readOnly ? null : (
+          <button type="button" onClick={() => setShowNotes(true)} className="text-[12px] text-primary hover:underline">
+            + Add comment
+          </button>
         )}
       </div>
       {readOnly ? null : (
