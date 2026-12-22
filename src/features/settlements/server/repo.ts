@@ -55,7 +55,31 @@ function eligibleWhere(driverId: string, start: Date, end: Date, paidOnly: boole
   };
 }
 
-export async function create(input: { driverId: string; periodStart: string; periodEnd: string; payDate?: string | null }) {
+/** Loads a new statement would list: this driver's not-yet-settled loads dated in the range. */
+export async function previewLoads(driverId: string, periodStart: string, periodEnd: string) {
+  const start = day(periodStart);
+  const end = day(periodEnd);
+  const rows = await db().load.findMany({
+    where: {
+      driverId,
+      settlementId: null,
+      status: { not: "CANCELLED" },
+      OR: [{ deliveryDate: { gte: start, lte: end } }, { deliveryDate: null, pickupDate: { gte: start, lte: end } }],
+    },
+    select: { id: true, loadNumber: true, status: true, pickupDate: true, deliveryDate: true, rate: true, detention: true, extras: true, broker: { select: { name: true } } },
+    orderBy: [{ pickupDate: "asc" }],
+  });
+  return rows.map((l) => ({
+    id: l.id,
+    loadNumber: l.loadNumber,
+    broker: l.broker?.name ?? null,
+    status: l.status as string,
+    date: iso(l.deliveryDate ?? l.pickupDate),
+    pay: D(l.rate).add(D(l.detention)).add(D(l.extras)).toFixed(2),
+  }));
+}
+
+export async function create(input: { driverId: string; periodStart: string; periodEnd: string; payDate?: string | null; loadIds?: string[] }) {
   const start = day(input.periodStart);
   const end = day(input.periodEnd);
   if (end < start) throw new Error("The period ends before it starts.");
@@ -64,7 +88,10 @@ export async function create(input: { driverId: string; periodStart: string; per
     const s = await tx.settlement.create({
       data: { driverId: d.id, periodStart: start, periodEnd: end, payDate: input.payDate ? day(input.payDate) : null, terms: termsText(d) },
     });
-    await tx.load.updateMany({ where: eligibleWhere(d.id, start, end, d.payTrigger === "CUSTOMER_PAID"), data: { settlementId: s.id } });
+    await tx.load.updateMany({
+      where: input.loadIds ? { id: { in: input.loadIds }, driverId: d.id, settlementId: null } : eligibleWhere(d.id, start, end, d.payTrigger === "CUSTOMER_PAID"),
+      data: { settlementId: s.id },
+    });
     // Fixed deductions: every statement, or monthly ones on the statement whose period includes the 1st.
     const hasFirst = start.getUTCDate() === 1 || start.getUTCMonth() !== end.getUTCMonth() || start.getUTCFullYear() !== end.getUTCFullYear();
     const fixed = await tx.driverDeduction.findMany({ where: { driverId: d.id, active: true } });

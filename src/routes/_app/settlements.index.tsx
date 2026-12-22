@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { DateInput } from "@/components/ui/date-input";
 import { Plus } from "lucide-react";
@@ -13,7 +13,7 @@ import { money, STATUS_TONE } from "@/features/settlements/format";
 import { StatementView } from "./settlements.$id";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { createSettlementFn } from "@/features/settlements/settlements.functions";
+import { createSettlementFn, previewLoadsFn } from "@/features/settlements/settlements.functions";
 import { settlementsQuery } from "@/features/settlements/settlements.query";
 
 export const Route = createFileRoute("/_app/settlements/")({
@@ -130,8 +130,24 @@ function NewForm({ drivers }: { drivers: { id: string; label: string; period: st
   const navigate = useNavigate();
   const [driverId, setDriverId] = useState("");
   const [v, setV] = useState(() => suggest("WEEKLY"));
+  const ready = !!driverId && /^\d{4}-\d{2}-\d{2}$/.test(v.periodStart) && /^\d{4}-\d{2}-\d{2}$/.test(v.periodEnd) && v.periodEnd >= v.periodStart;
+  const preview = useQuery({
+    queryKey: ["settlement-preview", driverId, v.periodStart, v.periodEnd],
+    queryFn: () => previewLoadsFn({ data: { driverId, periodStart: v.periodStart, periodEnd: v.periodEnd } }),
+    enabled: ready,
+  });
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const loads = preview.data ?? [];
+  const picked = loads.filter((l) => !off.has(l.id));
+  const toggle = (id: string) =>
+    setOff((o) => {
+      const n = new Set(o);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   const create = useMutation({
-    mutationFn: () => createSettlementFn({ data: { driverId, ...v } }),
+    mutationFn: () => createSettlementFn({ data: { driverId, ...v, payDate: v.payDate || null, loadIds: picked.map((l) => l.id) } }),
     onSuccess: async ({ id }) => {
       await qc.invalidateQueries({ queryKey: ["settlements"] });
       await qc.invalidateQueries({ queryKey: ["records", "load"] });
@@ -178,10 +194,43 @@ function NewForm({ drivers }: { drivers: { id: string; label: string; period: st
         <span className="text-[12px] text-muted-foreground">Pay date</span>
         <DateInput  className={inputCls} value={v.payDate} onChange={(e) => setV({ ...v, payDate: e.target.value })} />
       </label>
-      <p className="text-[12px] text-muted-foreground">Loads delivered in the period and not yet settled are added. For drivers paid after the customer pays, only paid loads count. You can add or remove loads next.</p>
+      {ready ? (
+        <div className="rounded-[12px] bg-card p-3">
+          <div className="mb-2 flex items-center justify-between text-[12px]">
+            <span className="text-muted-foreground">
+              {preview.isLoading ? "Finding loads…" : `${picked.length} of ${loads.length} unpaid loads selected`}
+            </span>
+            {loads.length ? (
+              <button type="button" onClick={() => setOff(off.size ? new Set() : new Set(loads.map((l) => l.id)))} className="underline underline-offset-2">
+                {off.size ? "Select all" : "Unselect all"}
+              </button>
+            ) : null}
+          </div>
+          {!preview.isLoading && loads.length === 0 ? (
+            <p className="text-[12px] text-muted-foreground">No unsettled loads for this driver in these dates.</p>
+          ) : (
+            <ul className="max-h-60 space-y-1 overflow-y-auto">
+              {loads.map((l) => (
+                <li key={l.id}>
+                  <label className="flex cursor-pointer items-center gap-2 rounded-[8px] px-2 py-1.5 text-[13px] hover:bg-accent">
+                    <input type="checkbox" checked={!off.has(l.id)} onChange={() => toggle(l.id)} />
+                    <span className="tabular-nums">{l.loadNumber}</span>
+                    <span className="truncate text-muted-foreground">
+                      {l.date ? mdy(l.date) : ""} · {l.broker ?? "—"} · {l.status.toLowerCase().replace("_", " ")}
+                    </span>
+                    <span className="ml-auto tabular-nums">{money(l.pay)}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <p className="text-[12px] text-muted-foreground">Pick a driver and dates to see their unpaid loads.</p>
+      )}
       <div className="flex justify-end">
         <Button type="submit" disabled={create.isPending} className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80">
-          {create.isPending ? "Creating…" : "Create draft"}
+          {create.isPending ? "Creating…" : "Create settlement"}
         </Button>
       </div>
     </form>

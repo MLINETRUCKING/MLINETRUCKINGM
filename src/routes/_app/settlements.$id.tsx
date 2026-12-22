@@ -82,9 +82,6 @@ export function StatementView({ id, role, embedded, onDeleted }: { id: string; r
           </Button>
           {office && s.status === "DRAFT" ? (
             <>
-              <Button variant="ghost" className="rounded-[10px] text-destructive" onClick={() => del.mutate()}>
-                Delete draft
-              </Button>
               <Button onClick={() => status.mutate("APPROVED")} className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80">
                 Approve & lock
               </Button>
@@ -93,7 +90,7 @@ export function StatementView({ id, role, embedded, onDeleted }: { id: string; r
           {office && s.status === "APPROVED" ? (
             <>
               <Button variant="ghost" className="rounded-[10px] bg-card" onClick={() => status.mutate("DRAFT")}>
-                Unlock
+                Edit
               </Button>
               <Button onClick={() => status.mutate("PAID")} className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80">
                 Mark paid

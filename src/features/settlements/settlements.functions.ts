@@ -28,8 +28,15 @@ export const settlementFn = createServerFn({ method: "GET" })
 
 export const createSettlementFn = createServerFn({ method: "POST" })
   .middleware([OFFICE])
-  .validator((d: unknown) => z.object({ driverId: z.string().uuid(), periodStart: date, periodEnd: date, payDate: date.nullable().optional() }).parse(d))
+  .validator((d: unknown) =>
+    z.object({ driverId: z.string().uuid(), periodStart: date, periodEnd: date, payDate: date.nullable().optional(), loadIds: z.array(z.string().uuid()).max(500).optional() }).parse(d),
+  )
   .handler(async ({ data }) => ({ id: await repo.create(data) }));
+
+export const previewLoadsFn = createServerFn({ method: "GET" })
+  .middleware([OFFICE])
+  .validator((d: unknown) => z.object({ driverId: z.string().uuid(), periodStart: date, periodEnd: date }).parse(d))
+  .handler(async ({ data }) => repo.previewLoads(data.driverId, data.periodStart, data.periodEnd));
 
 export const addLineFn = createServerFn({ method: "POST" })
   .middleware([OFFICE])
