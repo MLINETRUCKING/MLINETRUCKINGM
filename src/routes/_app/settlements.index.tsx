@@ -198,7 +198,7 @@ function NewForm({ drivers }: { drivers: { id: string; label: string; period: st
         <div className="rounded-[12px] bg-card p-3">
           <div className="mb-2 flex items-center justify-between text-[12px]">
             <span className="text-muted-foreground">
-              {preview.isLoading ? "Finding loads…" : `${picked.length} of ${loads.length} unpaid loads selected`}
+              {preview.isLoading ? "Finding loads…" : `${picked.length} of ${loads.length} loads selected (not yet on a settlement)`}
             </span>
             {loads.length ? (
               <button type="button" onClick={() => setOff(off.size ? new Set() : new Set(loads.map((l) => l.id)))} className="underline underline-offset-2">
@@ -216,7 +216,10 @@ function NewForm({ drivers }: { drivers: { id: string; label: string; period: st
                     <input type="checkbox" checked={!off.has(l.id)} onChange={() => toggle(l.id)} />
                     <span className="tabular-nums">{l.loadNumber}</span>
                     <span className="truncate text-muted-foreground">
-                      {l.date ? mdy(l.date) : ""} · {l.broker ?? "—"} · {l.status.toLowerCase().replace("_", " ")}
+                      {l.date ? mdy(l.date) : ""} · {l.broker ?? "—"}
+                    </span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${l.status === "PAID" ? "bg-primary/25" : "bg-highlight/60"}`}>
+                      {l.status === "PAID" ? "broker paid" : l.status.toLowerCase().replace("_", " ")}
                     </span>
                     <span className="ml-auto tabular-nums">{money(l.pay)}</span>
                   </label>
