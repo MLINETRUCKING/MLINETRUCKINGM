@@ -1,7 +1,7 @@
 import { Check, ChevronsUpDown, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-type Opt = { id: string; label: string };
+type Opt = { id: string; label: string; name?: string };
 
 /** Type-to-search picker. Keyboard: arrows move, Enter picks, Esc closes. */
 export function Combobox({
@@ -48,7 +48,7 @@ export function Combobox({
   }, [open]);
 
   const typed = q.trim();
-  const canCreate = !!onCreate && typed.length > 0 && !options.some((o) => o.label.toLowerCase() === typed.toLowerCase());
+  const canCreate = !!onCreate && typed.length > 0 && !options.some((o) => (o.name ?? o.label).trim().toLowerCase() === typed.toLowerCase());
   const create = async () => {
     if (!onCreate || !typed) return;
     setOpen(false);
@@ -126,7 +126,7 @@ export function Combobox({
                 e.preventDefault();
                 void create();
               }}
-              className="cursor-pointer rounded-[8px] px-3 py-1.5 text-primary hover:bg-accent"
+              className="cursor-pointer rounded-[8px] px-3 py-1.5 font-medium text-foreground underline underline-offset-2 hover:bg-accent"
             >
               + {createLabel} “{typed}”
             </li>

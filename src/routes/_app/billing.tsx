@@ -134,7 +134,9 @@ function Billing() {
                   open === r.id ? (
                     <tr key={`${r.id}-edit`} className="bg-accent/50">
                       <td colSpan={11} className="px-3 py-3">
+                        <div className="sticky left-3 max-w-[calc(100vw-3rem)] md:max-w-none">
                         <PaymentForm row={r} readOnly={!writer} onDone={() => setOpen(null)} />
+                        </div>
                       </td>
                     </tr>
                   ) : null,
@@ -239,7 +241,7 @@ function PaymentForm({ row, readOnly, onDone }: { row: Row; readOnly: boolean; o
             />
           </label>
         ) : readOnly ? null : (
-          <button type="button" onClick={() => setShowNotes(true)} className="text-[12px] text-primary hover:underline">
+          <button type="button" onClick={() => setShowNotes(true)} className="text-[12px] font-medium text-foreground underline underline-offset-2 hover:text-muted-foreground">
             + Add comment
           </button>
         )}

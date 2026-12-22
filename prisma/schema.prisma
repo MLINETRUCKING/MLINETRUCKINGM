@@ -404,6 +404,8 @@ model Load {
   fundedOn         DateTime?   @db.Date
   /// What the broker actually paid; less than the total means short paid.
   amountPaid       Decimal?    @db.Decimal(12, 2)
+  /// Billing comments (payment follow-up), separate from the load's general notes.
+  billingNote      String?
   notes            String?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt

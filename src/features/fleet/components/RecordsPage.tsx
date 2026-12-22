@@ -32,7 +32,7 @@ const TITLES: Record<Entity, [string, string]> = {
   fuel: ["Fuel", "fuel purchase"],
 };
 
-type Options = Record<string, { id: string; label: string; truckId?: string | null }[]>;
+type Options = Record<string, { id: string; label: string; name?: string; truckId?: string | null }[]>;
 
 /** Text a row shows for a field, used by search. */
 function cellText(f: Field, row: Row, options: Options) {

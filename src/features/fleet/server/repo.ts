@@ -99,6 +99,15 @@ export async function save(entity: Entity, id: string | undefined, data: Row) {
       paidOn: (d.paidOn as Date | null | undefined) ?? null,
     }));
   }
+  if (entity === "broker" && typeof d.name === "string") {
+    const name = d.name.trim();
+    d.name = name;
+    const dup = await db().broker.findFirst({
+      where: { name: { equals: name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) },
+      select: { doNotUse: true },
+    });
+    if (dup) throw new Error(dup.doNotUse ? `“${name}” is already a broker, marked do not use.` : `A broker named “${name}” already exists.`);
+  }
   let row: Row;
   try {
     row = id ? await delegate(entity).update({ where: { id }, data: d }) : await delegate(entity).create({ data: d });
@@ -125,7 +134,7 @@ export async function options() {
     driver: driver.map((d) => ({ id: d.id, label: d.name, truckId: d.truckId })),
     truck: truck.map((t) => ({ id: t.id, label: t.unit })),
     trailer: trailer.map((t) => ({ id: t.id, label: t.unit })),
-    broker: broker.map((b) => ({ id: b.id, label: b.doNotUse ? `⚠ ${b.name} (do not use)` : b.name })),
+    broker: broker.map((b) => ({ id: b.id, name: b.name, label: b.doNotUse ? `⚠ ${b.name} (do not use)` : b.name })),
   };
 }
 
