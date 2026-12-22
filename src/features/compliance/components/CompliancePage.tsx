@@ -6,7 +6,7 @@ import {
 import { FileText, Plus, Upload } from "lucide-react";
 import { DateInput } from "@/components/ui/date-input";
 import { mdy } from "@/lib/dates";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { PageTitle } from "@/components/layout/AppShell";
@@ -21,7 +21,7 @@ import {
   uploadFn,
 } from "../compliance.functions";
 import { complianceQuery } from "../compliance.query";
-import { KINDS, urgency, type Subject } from "../kinds";
+import { KINDS, kindLabel, urgency, type Subject } from "../kinds";
 
 type Data = Awaited<
   ReturnType<ReturnType<typeof complianceQuery>["queryFn"] & {}>
@@ -262,6 +262,7 @@ export function CompliancePage({ role }: { role: Role }) {
               key={editing === "new" ? `new-${newCategory}` : `${editing.key}-${unlocked}`}
               startLocked={!unlocked}
               startAdding={editing === "new" && newCategory}
+              onKind={editing === "new" ? (label) => setCat(label) : undefined}
               entry={editing === "new" ? null : editing}
               options={data.options}
               custom={data.entries.filter((e) => e.itemId !== null).map((e) => [e.subject, e.kind] as const)}
@@ -280,8 +281,11 @@ function ItemForm({
   custom,
   startLocked = true,
   startAdding = false,
+  onKind,
   onDone,
 }: {
+  /** Tells the page which category is picked, so the list shows only those. */
+  onKind?: (label: string) => void;
   startAdding?: boolean;
   startLocked?: boolean;
   entry: Entry | null;
@@ -301,6 +305,11 @@ function ItemForm({
   const [locked, setLocked] = useState(entry !== null && startLocked);
   const [adding, setAdding] = useState(startAdding);
   const builtIn = KINDS[subject];
+  useEffect(() => {
+    if (!onKind || adding) return;
+    onKind(kind ? kindLabel(subject, kind) : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, subject, adding]);
   const extra = [...new Set(custom.filter(([s, k]) => s === subject && !builtIn.some(([v]) => v === k)).map(([, k]) => k))];
   if (kind && !builtIn.some(([v]) => v === kind) && !extra.includes(kind) && !adding) extra.push(kind);
 
