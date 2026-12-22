@@ -55,6 +55,7 @@ export function CompliancePage({ role }: { role: Role }) {
   const { data } = useSuspenseQuery(complianceQuery());
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("all");
   const [editing, setEditing] = useState<Entry | "new" | null>(null);
+  const [unlocked, setUnlocked] = useState(false);
   const writer = canWrite(role) && role !== "DRIVER";
   const counts = {
     overdue: data.entries.filter((e) => e.days < 0).length,
@@ -153,7 +154,7 @@ export function CompliancePage({ role }: { role: Role }) {
             <table className="w-full text-[13px]">
               <thead className="sticky top-0 z-10 bg-card">
                 <tr>
-                  {["Who", "What", "Due", "", "Documents"].map((h, i) => (
+                  {["Who", "What", "Due", "", "Documents", ""].map((h, i) => (
                     <th
                       key={i}
                       className="label px-4 py-3 text-left font-normal"
@@ -167,7 +168,7 @@ export function CompliancePage({ role }: { role: Role }) {
                 {rows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={6}
                       className="px-4 py-12 text-center text-muted-foreground"
                     >
                       Nothing here. Dates from driver, truck and trailer
@@ -178,7 +179,7 @@ export function CompliancePage({ role }: { role: Role }) {
                   rows.map((e) => (
                     <tr
                       key={e.key}
-                      onClick={writer ? () => setEditing(e) : undefined}
+                      onClick={writer ? () => { setUnlocked(false); setEditing(e); } : undefined}
                       className={`border-t border-border/70 ${writer ? "cursor-pointer hover:bg-accent/60" : ""} ${editing !== "new" && editing?.key === e.key ? "bg-secondary" : ""}`}
                     >
                       <td className="whitespace-nowrap px-4 py-3">{e.subjectName}</td>
@@ -205,6 +206,21 @@ export function CompliancePage({ role }: { role: Role }) {
                           </a>
                         ))}
                       </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        {writer ? (
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              setUnlocked(true);
+                              setEditing(e);
+                            }}
+                            className="rounded-[8px] bg-secondary px-3 py-1 text-[12px] hover:bg-accent"
+                          >
+                            Edit
+                          </button>
+                        ) : null}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -223,7 +239,8 @@ export function CompliancePage({ role }: { role: Role }) {
         right={
           editing !== null ? (
             <ItemForm
-              key={editing === "new" ? "new" : editing.key}
+              key={editing === "new" ? "new" : `${editing.key}-${unlocked}`}
+              startLocked={!unlocked}
               entry={editing === "new" ? null : editing}
               options={data.options}
               custom={data.entries.filter((e) => e.itemId !== null).map((e) => [e.subject, e.kind] as const)}
@@ -240,8 +257,10 @@ function ItemForm({
   entry,
   options,
   custom,
+  startLocked = true,
   onDone,
 }: {
+  startLocked?: boolean;
   entry: Entry | null;
   options: Data["options"];
   custom: (readonly [string, string])[];
@@ -256,7 +275,7 @@ function ItemForm({
   const [notes, setNotes] = useState(entry?.notes ?? "");
   const [file, setFile] = useState<File | null>(null);
   /** Saved items open locked; Edit unlocks them. */
-  const [locked, setLocked] = useState(entry !== null);
+  const [locked, setLocked] = useState(entry !== null && startLocked);
   const [adding, setAdding] = useState(false);
   const builtIn = KINDS[subject];
   const extra = [...new Set(custom.filter(([s, k]) => s === subject && !builtIn.some(([v]) => v === k)).map(([, k]) => k))];
