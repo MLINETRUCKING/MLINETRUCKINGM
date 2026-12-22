@@ -64,6 +64,17 @@ export function CompliancePage({ role }: { role: Role }) {
   };
   const [cat, setCat] = useState("");
   const [newCategory, setNewCategory] = useState(false);
+  const [prevCat, setPrevCat] = useState<string | null>(null);
+  const openNew = (adding: boolean) => {
+    setNewCategory(adding);
+    setPrevCat(cat);
+    setEditing("new");
+  };
+  const close = () => {
+    if (prevCat !== null) setCat(prevCat);
+    setPrevCat(null);
+    setEditing(null);
+  };
   const categories = [...data.entries.reduce((m, e) => m.set(e.label, (m.get(e.label) ?? 0) + 1), new Map<string, number>())].sort((a, b) => a[0].localeCompare(b[0]));
   const rows = data.entries.filter((e) => (filter === "all" || urgency(e.days) === filter) && (!cat || e.label === cat));
 
@@ -75,10 +86,7 @@ export function CompliancePage({ role }: { role: Role }) {
         action={
           writer ? (
             <Button
-              onClick={() => {
-                setNewCategory(false);
-                setEditing("new");
-              }}
+              onClick={() => openNew(false)}
               className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80"
             >
               Track item <Plus className="size-4" />
@@ -138,7 +146,7 @@ export function CompliancePage({ role }: { role: Role }) {
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
-        {[["", `All (${data.entries.length})`] as const, ...categories.map(([c, n]) => [c, `${c} (${n})`] as const)].map(([k, l]) => (
+        {[["", `All (${data.entries.length})`] as const, ...(cat && !categories.some(([c]) => c === cat) ? [[cat, 0] as [string, number]] : []), ...categories].map((x) => (typeof x[1] === "number" ? ([x[0], `${x[0]} (${x[1]})`] as const) : (x as readonly [string, string]))).map(([k, l]) => (
           <button
             key={k || "all"}
             type="button"
@@ -151,10 +159,7 @@ export function CompliancePage({ role }: { role: Role }) {
         {writer ? (
           <button
             type="button"
-            onClick={() => {
-              setNewCategory(true);
-              setEditing("new");
-            }}
+            onClick={() => openNew(true)}
             className="rounded-[10px] bg-card px-4 py-2 text-[12px] font-medium text-foreground underline underline-offset-2 hover:bg-accent"
           >
             + New category
@@ -226,7 +231,7 @@ export function CompliancePage({ role }: { role: Role }) {
                           </a>
                         ))}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <td className="sticky right-0 whitespace-nowrap bg-card px-4 py-3 text-right">
                         {writer ? (
                           <button
                             type="button"
@@ -255,7 +260,7 @@ export function CompliancePage({ role }: { role: Role }) {
               ? `${editing.label} · ${editing.subjectName}`
               : undefined
         }
-        onClose={() => setEditing(null)}
+        onClose={close}
         right={
           editing !== null ? (
             <ItemForm
@@ -266,7 +271,7 @@ export function CompliancePage({ role }: { role: Role }) {
               entry={editing === "new" ? null : editing}
               options={data.options}
               custom={data.entries.filter((e) => e.itemId !== null).map((e) => [e.subject, e.kind] as const)}
-              onDone={() => setEditing(null)}
+              onDone={close}
             />
           ) : null
         }
@@ -305,11 +310,7 @@ function ItemForm({
   const [locked, setLocked] = useState(entry !== null && startLocked);
   const [adding, setAdding] = useState(startAdding);
   const builtIn = KINDS[subject];
-  useEffect(() => {
-    if (!onKind || adding) return;
-    onKind(kind ? kindLabel(subject, kind) : "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, subject, adding]);
+
   const extra = [...new Set(custom.filter(([s, k]) => s === subject && !builtIn.some(([v]) => v === k)).map(([, k]) => k))];
   if (kind && !builtIn.some(([v]) => v === kind) && !extra.includes(kind) && !adding) extra.push(kind);
 
@@ -444,7 +445,10 @@ function ItemForm({
               <select
                 className={inputCls}
                 value={kind}
-                onChange={(e) => setKind(e.target.value)}
+                onChange={(e) => {
+                  setKind(e.target.value);
+                  onKind?.(kindLabel(subject, e.target.value));
+                }}
               >
                 {builtIn.map(([v, l]) => (
                   <option key={v} value={v}>
