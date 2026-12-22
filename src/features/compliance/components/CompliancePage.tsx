@@ -62,10 +62,10 @@ export function CompliancePage({ role }: { role: Role }) {
     week: data.entries.filter((e) => urgency(e.days) === "week").length,
     month: data.entries.filter((e) => urgency(e.days) === "month").length,
   };
-  const rows =
-    filter === "all"
-      ? data.entries
-      : data.entries.filter((e) => urgency(e.days) === filter);
+  const [cat, setCat] = useState("");
+  const [newCategory, setNewCategory] = useState(false);
+  const categories = [...data.entries.reduce((m, e) => m.set(e.label, (m.get(e.label) ?? 0) + 1), new Map<string, number>())].sort((a, b) => a[0].localeCompare(b[0]));
+  const rows = data.entries.filter((e) => (filter === "all" || urgency(e.days) === filter) && (!cat || e.label === cat));
 
   return (
     <>
@@ -75,7 +75,10 @@ export function CompliancePage({ role }: { role: Role }) {
         action={
           writer ? (
             <Button
-              onClick={() => setEditing("new")}
+              onClick={() => {
+                setNewCategory(false);
+                setEditing("new");
+              }}
               className="rounded-[10px] bg-primary text-primary-foreground hover:bg-primary/80"
             >
               Track item <Plus className="size-4" />
@@ -120,7 +123,7 @@ export function CompliancePage({ role }: { role: Role }) {
             <button
               key={k}
               type="button"
-              onClick={() => setFilter(k)}
+              onClick={() => setFilter(filter === k ? "all" : k)}
               className={`flex min-h-[130px] flex-col justify-between rounded-[16px] p-5 text-left ${filter === k ? "bg-secondary" : "bg-card"}`}
             >
               <span className="text-[15px]">
@@ -134,17 +137,34 @@ export function CompliancePage({ role }: { role: Role }) {
         </div>
       </div>
 
-      <div className="mb-3 flex gap-1.5">
-        {FILTERS.map(([k, l]) => (
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        {[["", `All (${data.entries.length})`] as const, ...categories.map(([c, n]) => [c, `${c} (${n})`] as const)].map(([k, l]) => (
           <button
-            key={k}
+            key={k || "all"}
             type="button"
-            onClick={() => setFilter(k)}
-            className={`rounded-[10px] px-4 py-2 text-[12px] ${filter === k ? "bg-secondary text-foreground" : "bg-card text-muted-foreground"}`}
+            onClick={() => setCat(k)}
+            className={`rounded-[10px] px-4 py-2 text-[12px] ${cat === k ? "bg-secondary text-foreground" : "bg-card text-muted-foreground"}`}
           >
             {l}
           </button>
         ))}
+        {writer ? (
+          <button
+            type="button"
+            onClick={() => {
+              setNewCategory(true);
+              setEditing("new");
+            }}
+            className="rounded-[10px] bg-card px-4 py-2 text-[12px] font-medium text-foreground underline underline-offset-2 hover:bg-accent"
+          >
+            + New category
+          </button>
+        ) : null}
+        {filter !== "all" ? (
+          <button type="button" onClick={() => setFilter("all")} className="ml-2 text-[12px] text-muted-foreground hover:text-foreground">
+            Showing {FILTERS.find((f) => f[0] === filter)![1].toLowerCase()} · show all dates
+          </button>
+        ) : null}
       </div>
 
       <SplitView
@@ -239,8 +259,9 @@ export function CompliancePage({ role }: { role: Role }) {
         right={
           editing !== null ? (
             <ItemForm
-              key={editing === "new" ? "new" : `${editing.key}-${unlocked}`}
+              key={editing === "new" ? `new-${newCategory}` : `${editing.key}-${unlocked}`}
               startLocked={!unlocked}
+              startAdding={editing === "new" && newCategory}
               entry={editing === "new" ? null : editing}
               options={data.options}
               custom={data.entries.filter((e) => e.itemId !== null).map((e) => [e.subject, e.kind] as const)}
@@ -258,8 +279,10 @@ function ItemForm({
   options,
   custom,
   startLocked = true,
+  startAdding = false,
   onDone,
 }: {
+  startAdding?: boolean;
   startLocked?: boolean;
   entry: Entry | null;
   options: Data["options"];
@@ -270,13 +293,13 @@ function ItemForm({
   const isField = entry !== null && entry.itemId === null;
   const [subject, setSubject] = useState<Subject>(entry?.subject ?? "DRIVER");
   const [subjectId, setSubjectId] = useState(entry?.subjectId ?? "");
-  const [kind, setKind] = useState(entry?.kind ?? KINDS.DRIVER[0]![0]);
+  const [kind, setKind] = useState(entry?.kind ?? (startAdding ? "" : KINDS.DRIVER[0]![0]));
   const [dueDate, setDueDate] = useState(entry?.dueDate ?? "");
   const [notes, setNotes] = useState(entry?.notes ?? "");
   const [file, setFile] = useState<File | null>(null);
   /** Saved items open locked; Edit unlocks them. */
   const [locked, setLocked] = useState(entry !== null && startLocked);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startAdding);
   const builtIn = KINDS[subject];
   const extra = [...new Set(custom.filter(([s, k]) => s === subject && !builtIn.some(([v]) => v === k)).map(([, k]) => k))];
   if (kind && !builtIn.some(([v]) => v === kind) && !extra.includes(kind) && !adding) extra.push(kind);
